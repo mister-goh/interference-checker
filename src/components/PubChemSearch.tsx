@@ -10,7 +10,7 @@ import {
 } from '../lib/pubchem'
 import type { PubChemCompound } from '../lib/pubchem'
 import { Modal } from './Modal'
-import { resolveAlias, searchAliases } from '../data/compound-aliases'
+import { resolveAlias, searchAliases, fuzzySearchAliases } from '../data/compound-aliases'
 import type { CompoundAlias } from '../data/compound-aliases'
 import { parseFormula, FormulaParseError } from '../engine/formula-parser'
 import { looksLikeFormula } from '../lib/formula-detect'
@@ -50,6 +50,8 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
   const [resolved, setResolved] = useState<PubChemCompound | null>(null)
   const [resolvedSource, setResolvedSource] = useState<ResolvedSource>('pubchem')
   const [zoomCid, setZoomCid] = useState<number | null>(null)
+  // "Did you mean?" suggestions shown when a name lookup finds nothing.
+  const [didYouMean, setDidYouMean] = useState<Suggestion[]>([])
 
   const wrapperRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -132,6 +134,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
     setResolved(null)
     setCandidates([])
     setError(null)
+    setDidYouMean([])
   }
 
   // Built-in alias → resolve instantly, no network.
@@ -139,6 +142,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
     setDropdownOpen(false)
     setQuery(alias.canonicalName)
     setError(null)
+    setDidYouMean([])
     setCandidates([])
     setResolvedSource('alias')
     setResolved({
@@ -163,6 +167,30 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
       return false
     }
   }, [])
+
+  // Gather "did you mean?" candidates for a failed name lookup: fuzzy alias
+  // matches (offline, typo-tolerant) + PubChem autocomplete near-matches.
+  const buildDidYouMean = useCallback(
+    async (input: string, signal: AbortSignal): Promise<Suggestion[]> => {
+      const aliasHits: Suggestion[] = fuzzySearchAliases(input).map((a) => ({
+        source: 'alias',
+        label: `${a.aliases[0]} — ${a.canonicalName}`,
+        alias: a,
+      }))
+      let pubchemHits: Suggestion[] = []
+      try {
+        const names = await searchAutocomplete(input, signal)
+        pubchemHits = names
+          .filter((n) => !resolveAlias(n)) // don't duplicate built-in aliases
+          .slice(0, 5)
+          .map((n) => ({ source: 'pubchem', label: n, name: n }))
+      } catch {
+        /* best-effort — offline alias hits still shown */
+      }
+      return [...aliasHits, ...pubchemHits].slice(0, 6)
+    },
+    [],
+  )
 
   // PubChem name/CAS → network lookup. 0 results → formula fallback / error,
   // 1 result → resolve, 2+ → candidate picker. Cancels superseded requests.
@@ -198,11 +226,16 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
             ? `${err.message} 화학식이라면 그대로 입력해 주세요 (예: HfCl4).`
             : '검색 결과가 없습니다. 화학식을 직접 입력해 주세요 (예: HfCl4).',
         )
+        // 이름 검색 실패 시 유사명 후보를 제시(오프라인 별칭 + PubChem 근접).
+        if (kind === 'name') {
+          const dym = await buildDidYouMean(input, controller.signal)
+          if (!controller.signal.aborted) setDidYouMean(dym)
+        }
       } finally {
         if (!controller.signal.aborted) setIsLoadingCompound(false)
       }
     },
-    [tryAsFormula],
+    [tryAsFormula, buildDidYouMean],
   )
 
   const selectCandidate = (c: PubChemCompound) => {
@@ -385,6 +418,29 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
       {/* Error */}
       {error && (
         <p className="text-err text-xs px-1" role="alert">{error}</p>
+      )}
+
+      {/* "Did you mean?" — fuzzy suggestions for a failed name lookup */}
+      {didYouMean.length > 0 && !resolved && (
+        <div className="flex flex-col gap-1.5 px-1">
+          <span className="text-app-muted text-xs">혹시 이걸 찾으셨나요?</span>
+          <div className="flex flex-wrap gap-1.5">
+            {didYouMean.map((s) => (
+              <button
+                key={`${s.source}-${s.label}`}
+                type="button"
+                onClick={() => chooseSuggestion(s)}
+                className="glass-btn px-2.5 py-1 text-xs inline-flex items-center gap-1.5"
+                title={s.label}
+              >
+                <span className="truncate max-w-[16rem]">{s.label}</span>
+                {s.source === 'alias' && (
+                  <span className="text-accent-strong text-[0.65rem] font-semibold">내장</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Multiple candidates — let the user pick the right compound */}

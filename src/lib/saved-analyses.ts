@@ -113,6 +113,7 @@ function isValidSavedAnalysis(item: unknown): item is SavedAnalysis {
     typeof a.matrix === 'object' && a.matrix !== null &&
     typeof a.caps === 'object' && a.caps !== null &&
     typeof a.congenerEnabled === 'boolean' &&
+    (a.oreEnabled === undefined || typeof a.oreEnabled === 'boolean') &&
     isRecordOfNumbers(a.congenerOverrides) &&
     isRecordOfNumbers(a.customCongeners) &&
     (a.activePresetId === null || typeof a.activePresetId === 'string') &&

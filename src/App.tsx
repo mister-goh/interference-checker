@@ -30,6 +30,8 @@ import { exportCsv, exportExcel } from './lib/export'
 import { applySorting } from './lib/sorting'
 import { filterByStatus, filterByElements, countByStatus, STATUS_ORDER } from './lib/filtering'
 import { getCongeners } from './data/congeners'
+import { getOreAssociations } from './data/ore-associations'
+import { composeFormula } from './lib/formula-detect'
 import { loadCustomCongeners, saveCustomCongeners } from './lib/custom-congeners'
 import { SavedAnalysisPanel } from './components/SavedAnalysisPanel'
 import { loadSavedAnalyses, addSavedAnalysis, removeSavedAnalysis } from './lib/saved-analyses'
@@ -98,6 +100,9 @@ export default function App() {
   // Congener (same-group) impurity reflection — default ON. Overrides are
   // per-congener impurity % (session-only); absent → curated default.
   const [congenerEnabled, setCongenerEnabled] = useState(true)
+  // Ore-origin (geochemical co-occurrence) impurity reflection — independent
+  // toggle, default ON. Shares congenerOverrides for per-symbol % edits.
+  const [oreEnabled, setOreEnabled] = useState(true)
   const [congenerOverrides, setCongenerOverrides] = useState<Record<string, number>>({})
   // User-picked custom impurities (symbol → %), persisted to localStorage.
   const [customCongeners, setCustomCongeners] = useState<Record<string, number>>(loadCustomCongeners)
@@ -106,6 +111,8 @@ export default function App() {
   // name search nor formula parsing resolves the compound.
   const [isElementInputOpen, setIsElementInputOpen] = useState(false)
   const [manualElements, setManualElements] = useState<Set<string>>(() => new Set())
+  // Per-element stoichiometric counts for the manual builder (symbol → count ≥1).
+  const [manualCounts, setManualCounts] = useState<Record<string, number>>({})
   // Saved analyses (full-state snapshots), persisted to localStorage.
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>(loadSavedAnalyses)
   // Bumped on restore to trigger a recompute once derived state has settled.
@@ -144,40 +151,56 @@ export default function App() {
   // engine generates their isobaric/polyatomic interferences, down-weighted by
   // the (override or default) impurity fraction. A congener that is itself a
   // genuine compound element is left at full weight (skipped).
-  type ActiveCongener = { host: string | null; symbol: string; pct: number; source: 'auto' | 'custom' }
+  type ActiveCongener = { host: string | null; symbol: string; pct: number; source: 'auto' | 'custom' | 'ore' }
   const congenerInfo = useMemo(() => {
     const base = parsePreview?.ok ? parsePreview.composition : {}
-    if (!congenerEnabled) {
-      return { composition: base, weights: {} as Record<string, number>, active: [] as ActiveCongener[] }
-    }
     const composition: Record<string, number> = { ...base }
     const weights: Record<string, number> = {}
     const active: ActiveCongener[] = []
     const used = new Set<string>()
 
     // 1. Custom impurities first (user intent wins over auto for overlaps)
-    for (const [symbol, pct] of Object.entries(customCongeners)) {
-      if (symbol in base) continue // genuine component — keep full weight
-      composition[symbol] = composition[symbol] ?? 1
-      weights[symbol] = pct / 100
-      active.push({ host: null, symbol, pct, source: 'custom' })
-      used.add(symbol)
+    if (congenerEnabled) {
+      for (const [symbol, pct] of Object.entries(customCongeners)) {
+        if (symbol in base) continue // genuine component — keep full weight
+        composition[symbol] = composition[symbol] ?? 1
+        weights[symbol] = pct / 100
+        active.push({ host: null, symbol, pct, source: 'custom' })
+        used.add(symbol)
+      }
+
+      // 2. Auto congeners (same-group) from the compound's elements
+      for (const host of Object.keys(base)) {
+        for (const c of getCongeners(host)) {
+          if (c.symbol in base) continue // genuine component
+          if (used.has(c.symbol)) continue // already added (custom or another host)
+          const pct = congenerOverrides[c.symbol] ?? c.defaultImpurityPct
+          composition[c.symbol] = composition[c.symbol] ?? 1
+          weights[c.symbol] = pct / 100
+          active.push({ host, symbol: c.symbol, pct, source: 'auto' })
+          used.add(c.symbol)
+        }
+      }
     }
 
-    // 2. Auto congeners from the compound's elements
-    for (const host of Object.keys(base)) {
-      for (const c of getCongeners(host)) {
-        if (c.symbol in base) continue // genuine component
-        if (used.has(c.symbol)) continue // already added (custom or another host)
-        const pct = congenerOverrides[c.symbol] ?? c.defaultImpurityPct
-        composition[c.symbol] = composition[c.symbol] ?? 1
-        weights[c.symbol] = pct / 100
-        active.push({ host, symbol: c.symbol, pct, source: 'auto' })
-        used.add(c.symbol)
+    // 3. Ore-origin (geochemical co-occurrence) — independent toggle.
+    //    Runs after auto so a symbol shared with a congener keeps its 'auto'
+    //    entry. Shares congenerOverrides for the % edit.
+    if (oreEnabled) {
+      for (const host of Object.keys(base)) {
+        for (const o of getOreAssociations(host)) {
+          if (o.symbol in base) continue // genuine component
+          if (used.has(o.symbol)) continue // already added (custom/auto/other host)
+          const pct = congenerOverrides[o.symbol] ?? o.defaultImpurityPct
+          composition[o.symbol] = composition[o.symbol] ?? 1
+          weights[o.symbol] = pct / 100
+          active.push({ host, symbol: o.symbol, pct, source: 'ore' })
+          used.add(o.symbol)
+        }
       }
     }
     return { composition, weights, active }
-  }, [parsePreview, congenerEnabled, congenerOverrides, customCongeners])
+  }, [parsePreview, congenerEnabled, oreEnabled, congenerOverrides, customCongeners])
 
   // Persist custom congeners.
   useEffect(() => {
@@ -203,7 +226,7 @@ export default function App() {
   useEffect(() => {
     if (recommendations.length === 0) return
     setRecommendations(recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights))
-  }, [caps, congenerEnabled, congenerOverrides, customCongeners]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [caps, congenerEnabled, oreEnabled, congenerOverrides, customCongeners]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Recompute after a saved-analysis restore ──
   // Runs once derived state (parsePreview/congenerInfo) has settled for the
@@ -303,19 +326,47 @@ export default function App() {
       else next.add(symbol)
       return next
     })
+    // Keep counts in sync: seed at 1 on select, drop on deselect.
+    setManualCounts((prev) => {
+      const next = { ...prev }
+      if (symbol in next) delete next[symbol]
+      else next[symbol] = 1
+      return next
+    })
   }, [])
 
-  const handleClearManualElements = useCallback(() => setManualElements(new Set()), [])
+  const handleManualCount = useCallback((symbol: string, n: number) => {
+    setManualCounts((prev) =>
+      symbol in prev ? { ...prev, [symbol]: Math.max(1, Math.floor(n)) } : prev,
+    )
+  }, [])
+
+  const handleClearManualElements = useCallback(() => {
+    setManualElements(new Set())
+    setManualCounts({})
+  }, [])
 
   const handleConfirmManualElements = useCallback(() => {
-    const symbols = [...manualElements]
-    if (symbols.length === 0) return
-    setFormula(symbols.join(''))
-    setCompoundName(`직접 선택: ${symbols.join('·')}`)
+    // Preserve the periodic-table selection order for a stable formula string.
+    const ordered = [...manualElements]
+    if (ordered.length === 0) return
+    const counts: Record<string, number> = {}
+    for (const s of ordered) counts[s] = manualCounts[s] ?? 1
+    const formula = composeFormula(counts)
+    setFormula(formula)
+    setCompoundName(`직접 입력: ${formula}`)
     setActiveFormulaId(null)
     setUserMatrixOverride(false) // let auto C/Cl apply to the chosen elements
     setIsElementInputOpen(false)
-  }, [manualElements])
+  }, [manualElements, manualCounts])
+
+  // Live preview for the manual builder — assembled formula + parse validation.
+  const manualPreview = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const s of manualElements) counts[s] = manualCounts[s] ?? 1
+    const formula = composeFormula(counts)
+    return { formula, parse: tryParseFormula(formula) }
+  }, [manualElements, manualCounts])
 
   // ── Saved-analysis handlers ──
   const handleSaveAnalysis = useCallback(
@@ -330,6 +381,7 @@ export default function App() {
         matrix,
         caps,
         congenerEnabled,
+        oreEnabled,
         congenerOverrides,
         customCongeners,
         activePresetId,
@@ -341,7 +393,7 @@ export default function App() {
       setSavedAnalyses(analyses)
     },
     [
-      formula, compoundName, matrix, caps, congenerEnabled, congenerOverrides,
+      formula, compoundName, matrix, caps, congenerEnabled, oreEnabled, congenerOverrides,
       customCongeners, activePresetId, activeStatuses, sorting, savedAnalyses,
     ],
   )
@@ -354,6 +406,7 @@ export default function App() {
       setUserMatrixOverride(true) // keep restored matrix; don't auto-set C/Cl
       setCaps(a.caps)
       setCongenerEnabled(a.congenerEnabled)
+      setOreEnabled(a.oreEnabled ?? true) // older snapshots predate this field
       setCongenerOverrides(a.congenerOverrides)
       setCustomCongeners(a.customCongeners)
       // Re-select the preset only if it still exists (it may have been deleted).
@@ -462,15 +515,22 @@ export default function App() {
   }, [filteredRecommendations, sorting])
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1 w-full max-w-screen-2xl mx-auto px-4 py-6 flex flex-col gap-4">
+    // Desktop (lg+): lock the shell to the viewport so the sidebar and results
+    // scroll independently instead of the whole page. Below lg the page scrolls
+    // normally (mobile/tablet).
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+      <div className="flex-1 w-full max-w-screen-2xl mx-auto px-4 py-6 flex flex-col gap-4 lg:min-h-0">
         {/* Header — full width */}
         <AppHeader theme={theme} onToggleTheme={toggleTheme} />
 
-        {/* Two-pane: left sidebar (controls) + center (results) */}
-        <div className="flex flex-col lg:flex-row gap-4 items-start">
-          {/* Left sidebar — sticky */}
-          <aside className="w-full lg:w-[480px] lg:flex-shrink-0 lg:sticky lg:top-[5.5rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto flex flex-col gap-4">
+        {/* Responsive tiers: 1 col (mobile) → 2 pane (md) → controls scroll pane
+            + results scroll pane (lg) → controls split into 2 columns (2xl). */}
+        <div className="flex flex-col md:flex-row gap-4 items-start lg:items-stretch lg:flex-1 lg:min-h-0">
+          {/* Controls sidebar — independent scroll on lg; widens & splits at 2xl */}
+          <aside className="w-full md:w-[360px] xl:w-[440px] 2xl:w-[720px] md:flex-shrink-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+            {/* Control column A — compound input + saved analyses */}
+            <div className="flex flex-col gap-4 2xl:flex-1 2xl:min-w-0">
             {/* A 화학식 → B 물질명 → 버튼 → 즐겨찾기 */}
             <CompoundInput
               formula={formula}
@@ -497,9 +557,12 @@ export default function App() {
               onRestore={handleRestoreAnalysis}
               onDelete={handleDeleteAnalysis}
             />
+            </div>
 
-            {/* C 배경 매트릭스 · D 측정 모드 가용성 — 2열 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Control column B — matrix/mode + impurity reflection */}
+            <div className="flex flex-col gap-4 2xl:flex-1 2xl:min-w-0">
+            {/* C 배경 매트릭스 · D 측정 모드 가용성 — 2열 (2xl 분할 시 1열로) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-1 gap-4">
               <MatrixToggle matrix={matrix} onChange={handleMatrixChange} />
               <ModeSelector caps={caps} onChange={setCaps} />
             </div>
@@ -508,16 +571,20 @@ export default function App() {
             <CongenerPanel
               enabled={congenerEnabled}
               onToggle={() => setCongenerEnabled((v) => !v)}
+              oreEnabled={oreEnabled}
+              onToggleOre={() => setOreEnabled((v) => !v)}
               active={congenerInfo.active}
               hasCompound={!!parsePreview?.ok}
               onPctChange={handleCongenerPct}
               onRemoveCustom={handleRemoveCustomCongener}
               onOpenPicker={() => setIsCongenerPickerOpen(true)}
             />
+            </div>
+            </div>
           </aside>
 
-          {/* Center — results */}
-          <main className="flex-1 min-w-0 flex flex-col gap-4">
+          {/* Center — results; independent scroll on lg */}
+          <main className="flex-1 min-w-0 flex flex-col gap-4 lg:h-full lg:min-h-0 lg:overflow-y-auto">
             {SHOW_EXPORT && recommendations.length > 0 && (
               <div className="flex justify-end">
                 <ExportButton
@@ -633,7 +700,7 @@ export default function App() {
                         원소 직접 선택
                       </h2>
                       <span className="text-app-faint text-xs">
-                        검색·화학식으로 못 찾는 물질은 분석할 원소(중심금속 등)를 직접 고르세요.
+                        검색·화학식으로 못 찾는 물질은 원소를 고르고 개수를 입력해 분자식을 직접 만드세요. (예: Hf 1 + Cl 4 → HfCl4)
                       </span>
                     </div>
                     <button
@@ -651,15 +718,69 @@ export default function App() {
                     onClear={handleClearManualElements}
                     allowAll
                   />
+
+                  {/* Per-element count editor + live formula preview */}
+                  {manualElements.size > 0 && (
+                    <div className="flex flex-col gap-3 border-t border-app pt-3">
+                      <span className="text-app-muted text-xs">원소별 개수</span>
+                      <div className="flex flex-wrap gap-2">
+                        {[...manualElements].map((sym) => {
+                          const n = manualCounts[sym] ?? 1
+                          return (
+                            <div key={sym} className="flex items-center gap-1.5 glass-card px-2 py-1">
+                              <span className="font-mono text-sm text-accent-strong font-semibold w-8 text-center">{sym}</span>
+                              <button
+                                type="button"
+                                className="glass-btn px-2 py-0.5 text-sm leading-none"
+                                onClick={() => handleManualCount(sym, n - 1)}
+                                disabled={n <= 1}
+                                aria-label={`${sym} 개수 감소`}
+                              >
+                                −
+                              </button>
+                              <input
+                                type="number"
+                                min={1}
+                                step={1}
+                                value={n}
+                                onChange={(e) => {
+                                  const v = parseInt(e.target.value, 10)
+                                  if (!Number.isNaN(v)) handleManualCount(sym, v)
+                                }}
+                                className="glass-input px-1 py-0.5 w-12 text-sm text-center font-mono"
+                                aria-label={`${sym} 개수`}
+                              />
+                              <button
+                                type="button"
+                                className="glass-btn px-2 py-0.5 text-sm leading-none"
+                                onClick={() => handleManualCount(sym, n + 1)}
+                                aria-label={`${sym} 개수 증가`}
+                              >
+                                ＋
+                              </button>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-app-muted text-xs">분자식</span>
+                        <span className="font-mono text-app-strong font-semibold">{manualPreview.formula || '—'}</span>
+                        <span className="text-app-faint text-xs">
+                          ({Object.keys(manualPreview.parse.composition).join(' · ')})
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex justify-end gap-2 border-t border-app pt-3">
                     <button
                       type="button"
                       className="glass-btn-primary px-5 py-2 text-sm font-medium"
                       onClick={handleConfirmManualElements}
-                      disabled={manualElements.size === 0}
-                      style={manualElements.size === 0 ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
+                      disabled={!manualPreview.parse.ok}
+                      style={!manualPreview.parse.ok ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
                     >
-                      이 원소로 분석
+                      이 분자식으로 분석
                     </button>
                   </div>
                 </div>

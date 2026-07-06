@@ -133,6 +133,8 @@ export interface SavedAnalysis {
   matrix: MatrixState;
   caps: InstrumentCapabilities;
   congenerEnabled: boolean;
+  /** Ore-origin association reflection. Optional — older snapshots predate it. */
+  oreEnabled?: boolean;
   congenerOverrides: Record<string, number>;
   customCongeners: Record<string, number>;
   // View state (does not affect the computed result; restored for fidelity)

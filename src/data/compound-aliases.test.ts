@@ -10,6 +10,7 @@ import {
   COMPOUND_ALIASES,
   resolveAlias,
   searchAliases,
+  fuzzySearchAliases,
 } from './compound-aliases'
 import { parseFormula } from '../engine/formula-parser'
 
@@ -77,5 +78,27 @@ describe('searchAliases', () => {
 
   it('returns [] for empty input', () => {
     expect(searchAliases('')).toEqual([])
+  })
+})
+
+describe('fuzzySearchAliases', () => {
+  it('tolerates a single-character typo in an abbreviation', () => {
+    // "3dms" is one insertion away from "3DMAS"
+    const hits = fuzzySearchAliases('3dms')
+    expect(hits.some((h) => h.aliases.some((a) => a.toLowerCase() === '3dmas'))).toBe(true)
+  })
+
+  it('tolerates a typo in the canonical name and ranks nearest first', () => {
+    const hits = fuzzySearchAliases('btbs') // → BTBAS (dist 1)
+    expect(hits[0]?.formula).toBe('C8H22N2Si')
+  })
+
+  it('returns [] for input too short or too far from any entry', () => {
+    expect(fuzzySearchAliases('x')).toEqual([])
+    expect(fuzzySearchAliases('zzzzzzzz')).toEqual([])
+  })
+
+  it('respects the result limit', () => {
+    expect(fuzzySearchAliases('temah', 1).length).toBeLessThanOrEqual(1)
   })
 })

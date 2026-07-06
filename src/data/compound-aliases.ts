@@ -213,3 +213,45 @@ export function searchAliases(query: string, limit = 5): CompoundAlias[] {
   }
   return out
 }
+
+/** Levenshtein edit distance (case-insensitive callers pass lowercased input). */
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0
+  if (!a.length) return b.length
+  if (!b.length) return a.length
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const curr = [i]
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+    }
+    prev = curr
+  }
+  return prev[b.length]
+}
+
+/**
+ * Fuzzy (typo-tolerant) match for the "did you mean?" fallback when an exact
+ * search fails. Scores each alias key / canonical name by best edit distance
+ * to the query and returns the closest entries within a length-scaled
+ * threshold. Deduplicated by entry, ordered nearest-first, capped at `limit`.
+ */
+export function fuzzySearchAliases(query: string, limit = 5): CompoundAlias[] {
+  const q = query.trim().toLowerCase()
+  if (q.length < 2) return []
+  // Allow ~1 edit per 4 chars, min 1 — tolerant of a typo without matching noise.
+  const threshold = Math.max(1, Math.floor(q.length / 4))
+  const scored: { entry: CompoundAlias; dist: number }[] = []
+  for (const entry of COMPOUND_ALIASES) {
+    const keys = [entry.canonicalName, ...entry.aliases]
+    let best = Infinity
+    for (const k of keys) {
+      const d = levenshtein(q, k.toLowerCase())
+      if (d < best) best = d
+    }
+    if (best <= threshold) scored.push({ entry, dist: best })
+  }
+  scored.sort((a, b) => a.dist - b.dist)
+  return scored.slice(0, limit).map((s) => s.entry)
+}

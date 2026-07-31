@@ -103,6 +103,23 @@ export interface FavoriteCompound {
   savedAt: string; // ISO 8601 UTC
 }
 
+// Schema version for search-history localStorage — bump when shape changes
+export const SEARCH_HISTORY_SCHEMA_VERSION = 1 as const;
+
+/**
+ * One past search, recorded automatically when 계산 runs.
+ * Stores only the compound identity — restoring re-fills the input, it does not
+ * touch instrument settings (those are per-lab and shouldn't be overwritten).
+ * For full-state snapshots see SavedAnalysis.
+ */
+export interface SearchHistoryEntry {
+  schemaVersion: typeof SEARCH_HISTORY_SCHEMA_VERSION;
+  id: string;
+  formula: string;
+  compoundName: string;
+  searchedAt: string; // ISO 8601 UTC
+}
+
 // Schema version for element-preset localStorage — bump when shape changes
 export const PRESETS_SCHEMA_VERSION = 1 as const;
 

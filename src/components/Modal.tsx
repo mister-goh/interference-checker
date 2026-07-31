@@ -37,7 +37,7 @@ export function Modal({ onClose, ariaLabel, widthClass = 'max-w-3xl', children }
   // 모달은 명도와 그림자로 떠 있지, 흐림으로 뜨지 않는다.
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto no-print"
       style={{ background: 'var(--scrim)' }}
       onClick={onClose}
       role="presentation"

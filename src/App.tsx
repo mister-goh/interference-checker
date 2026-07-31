@@ -7,6 +7,7 @@ import type {
   FavoriteCompound,
   ElementPreset,
   SavedAnalysis,
+  SearchHistoryEntry,
   InstrumentCapabilities,
 } from './types'
 import { SAVED_ANALYSIS_SCHEMA_VERSION } from './types'
@@ -24,6 +25,7 @@ import { ResultsTable } from './components/ResultsTable'
 import { DetailPanel } from './components/DetailPanel'
 import { DisclaimerBar } from './components/DisclaimerBar'
 import { ExportButton } from './components/ExportButton'
+import { PrintSummary } from './components/PrintSummary'
 import { loadFavorites, addFavorite, removeFavorite } from './lib/favorites'
 import { loadPresets, addPreset, updatePreset, removePreset } from './lib/presets'
 import { exportCsv, exportExcel } from './lib/export'
@@ -35,6 +37,13 @@ import { composeFormula } from './lib/formula-detect'
 import { loadCustomCongeners, saveCustomCongeners } from './lib/custom-congeners'
 import { SavedAnalysisPanel } from './components/SavedAnalysisPanel'
 import { loadSavedAnalyses, addSavedAnalysis, removeSavedAnalysis } from './lib/saved-analyses'
+import { SearchHistoryPanel } from './components/SearchHistoryPanel'
+import {
+  loadSearchHistory,
+  addSearchHistory,
+  removeSearchHistory,
+  clearSearchHistory,
+} from './lib/search-history'
 import { useTheme } from './lib/theme'
 import { parseFormula, FormulaParseError } from './engine/formula-parser'
 import { recommend } from './engine/recommend'
@@ -67,8 +76,8 @@ const DEFAULT_MATRIX: MatrixState = { Ar: true, H: true, N: true, O: true, C: fa
 // ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const { theme, toggleTheme } = useTheme()
-  // 내보내기(CSV/Excel) 화면 숨김 — 코드는 유지, 다시 켜려면 true로.
-  const SHOW_EXPORT = false
+  // 내보내기(CSV/Excel/PDF·인쇄) 도구모음 표시. 숨기려면 false로.
+  const SHOW_EXPORT = true
   const [formula, setFormula] = useState('')
   const [compoundName, setCompoundName] = useState('')
   const [matrix, setMatrix] = useState<MatrixState>(DEFAULT_MATRIX)
@@ -115,6 +124,8 @@ export default function App() {
   const [manualCounts, setManualCounts] = useState<Record<string, number>>({})
   // Saved analyses (full-state snapshots), persisted to localStorage.
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>(loadSavedAnalyses)
+  // Search history (compound identity only), recorded automatically on 계산.
+  const [searchHistory, setSearchHistory] = useState<SearchHistoryEntry[]>(loadSearchHistory)
   // Bumped on restore to trigger a recompute once derived state has settled.
   const [restoreNonce, setRestoreNonce] = useState(0)
 
@@ -218,7 +229,10 @@ export default function App() {
     const results = recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights)
     setRecommendations(results)
     setSelectedRec(null)
-  }, [parsePreview, matrix, caps, congenerInfo])
+    // Record the search. Only reached on a valid parse, so the history never
+    // collects unparseable input. Persistence is best-effort and never blocks.
+    setSearchHistory((prev) => addSearchHistory(prev, formula, compoundName))
+  }, [parsePreview, matrix, caps, congenerInfo, formula, compoundName])
 
   // ── Auto-recalculate when caps / congener settings change and results shown ──
   // Scoped to settings that should re-run instantly; a formula change still
@@ -460,17 +474,41 @@ export default function App() {
     )
   }, [])
 
-  // ── Favorite select ──
-  const handleFavoriteSelect = useCallback(
-    (fav: FavoriteCompound) => {
-      setFormula(fav.formula)
-      setCompoundName(fav.name)
-      setActiveFormulaId(fav.id)
-      // Preserve user matrix changes per the toggle precedence rule:
-      // re-selecting same compound does NOT reset user's manual overrides
+  // ── Compound select — shared by the favorite chips and the search history ──
+  // Preserve user matrix changes per the toggle precedence rule:
+  // re-selecting same compound does NOT reset user's manual overrides
+  const selectCompound = useCallback(
+    (formulaValue: string, name: string, favoriteId: string | null) => {
+      setFormula(formulaValue)
+      setCompoundName(name)
+      setActiveFormulaId(favoriteId)
     },
     [],
   )
+
+  const handleFavoriteSelect = useCallback(
+    (fav: FavoriteCompound) => selectCompound(fav.formula, fav.name, fav.id),
+    [selectCompound],
+  )
+
+  // ── Search history ──
+  const handleHistorySelect = useCallback(
+    (entry: SearchHistoryEntry) => {
+      // activeFormulaId drives the favorite-chip highlight, so only set it when
+      // this compound is genuinely a favorite — a history id would match none.
+      const fav = favorites.find((f) => f.formula === entry.formula)
+      selectCompound(entry.formula, entry.compoundName, fav?.id ?? null)
+    },
+    [favorites, selectCompound],
+  )
+
+  const handleHistoryDelete = useCallback((id: string) => {
+    setSearchHistory((prev) => removeSearchHistory(prev, id))
+  }, [])
+
+  const handleHistoryClear = useCallback(() => {
+    setSearchHistory(clearSearchHistory())
+  }, [])
 
   // Reset user override flag when formula changes manually (not from chip)
   const handleFormulaChange = useCallback((f: string) => {
@@ -514,14 +552,20 @@ export default function App() {
     exportExcel(applySorting(filteredRecommendations, sorting))
   }, [filteredRecommendations, sorting])
 
+  // PDF 저장·프린터 출력 — 둘 다 브라우저 인쇄 대화상자가 처리한다.
+  // 지면 레이아웃은 index.css 의 @media print 블록이 담당.
+  const handlePrint = useCallback(() => window.print(), [])
+
   return (
     // Desktop (lg+): lock the shell to the viewport so the sidebar and results
     // scroll independently instead of the whole page. Below lg the page scrolls
     // normally (mobile/tablet).
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
       <div className="flex-1 w-full max-w-screen-2xl mx-auto px-4 py-6 flex flex-col gap-4 lg:min-h-0">
-        {/* Header — full width */}
-        <AppHeader theme={theme} onToggleTheme={toggleTheme} />
+        {/* Header — full width. 인쇄 시에는 PrintSummary 가 제목을 대신한다. */}
+        <div className="no-print">
+          <AppHeader theme={theme} onToggleTheme={toggleTheme} />
+        </div>
 
         {/* Responsive tiers: 1 col (mobile) → 2 pane (md) → controls scroll pane
             + results scroll pane (lg) → controls split into 2 columns (2xl). */}
@@ -557,6 +601,14 @@ export default function App() {
               onRestore={handleRestoreAnalysis}
               onDelete={handleDeleteAnalysis}
             />
+
+            {/* G 검색 이력 */}
+            <SearchHistoryPanel
+              entries={searchHistory}
+              onSelect={handleHistorySelect}
+              onDelete={handleHistoryDelete}
+              onClearAll={handleHistoryClear}
+            />
             </div>
 
             {/* Control column B — matrix/mode + impurity reflection */}
@@ -586,17 +638,19 @@ export default function App() {
           {/* Center — results; independent scroll on lg */}
           <main className="flex-1 min-w-0 flex flex-col gap-4 lg:h-full lg:min-h-0 lg:overflow-y-auto">
             {SHOW_EXPORT && recommendations.length > 0 && (
-              <div className="flex justify-end">
+              <div className="flex justify-end no-print">
                 <ExportButton
                   disabled={filteredRecommendations.length === 0}
                   onExportCsv={handleExportCsv}
                   onExportExcel={handleExportExcel}
+                  onPrint={handlePrint}
                 />
               </div>
             )}
 
             {recommendations.length > 0 && (
-              <>
+              // 화면 전용 컨트롤. 인쇄 시 어떤 필터가 걸렸는지는 PrintSummary 가 글로 남긴다.
+              <div className="no-print flex flex-col gap-4">
                 <PresetBar
                   presets={presets}
                   activePresetId={activePresetId}
@@ -612,7 +666,21 @@ export default function App() {
                   onShowAll={handleShowAllStatuses}
                   onCleanOnly={handleCleanOnly}
                 />
-              </>
+              </div>
+            )}
+
+            {recommendations.length > 0 && (
+              <PrintSummary
+                compoundName={compoundName}
+                formula={formula}
+                matrix={matrix}
+                caps={caps}
+                congenerEnabled={congenerEnabled}
+                oreEnabled={oreEnabled}
+                activeStatuses={activeStatuses}
+                shownCount={filteredRecommendations.length}
+                totalCount={elementFiltered.length}
+              />
             )}
 
             <ResultsTable

@@ -757,3 +757,83 @@
 .ptab-noble-gas             { background: var(--ptab-noble-gas-bg);             color: var(--ptab-noble-gas-fg); }
 .ptab-lanthanide            { background: var(--ptab-lanthanide-bg);            color: var(--ptab-lanthanide-fg); }
 .ptab-actinide              { background: var(--ptab-actinide-bg);              color: var(--ptab-actinide-fg); }
+
+/* ═══════════════════════════════════════════════════════════
+   인쇄 / PDF 저장
+   ───────────────────────────────────────────────────────────
+   PDF 저장과 프린터 출력을 브라우저 인쇄 기능 하나로 처리한다
+   (인쇄 대화상자가 두 경로를 모두 제공한다). 별도 PDF 라이브러리를
+   쓰지 않으므로 한글 폰트 임베딩 문제도, dist-offline 단일 HTML
+   비대화도 없다.
+
+   주기율표 색상과 같은 이유로 @layer 바깥에 둔다 — @layer 안에서는
+   Tailwind 콘텐츠 스캐너가 리터럴로 보지 못한 규칙이 purge된다.
+   ═══════════════════════════════════════════════════════════ */
+
+/* 화면에서는 숨고 종이에서만 보이는 블록 (PrintSummary) */
+.print-only { display: none; }
+
+@media print {
+  @page { margin: 12mm; }
+
+  /* ── 1. 뷰포트 고정 해제 ──
+     데스크톱 셸은 lg:h-screen + lg:overflow-hidden 으로 화면 높이에 묶여
+     있고 <main>은 자체 스크롤 페인(lg:h-full + lg:overflow-y-auto)이다.
+     이걸 풀지 않으면 첫 화면 분량만 종이에 나온다. */
+  html, body, #root { height: auto !important; max-height: none !important; overflow: visible !important; }
+  #root div, main { height: auto !important; max-height: none !important; overflow: visible !important; }
+  main { display: block !important; }
+
+  /* ── 2. 테마 무력화 ──
+     다크 테마는 54개 변수를 덮어쓴다. 그 목록을 인쇄용으로 다시 선언하면
+     테마가 바뀔 때마다 어긋나므로, 변수 대신 렌더링 결과를 강제한다.
+     흑백 출력이 기본 — 판정 뱃지는 StatusBadge가 '간섭 없음' 같은 텍스트
+     라벨을 그리므로 색이 없어도 의미가 전달된다. */
+  html, body { background: #fff !important; }
+  #root, #root *, .print-only, .print-only * {
+    background: transparent !important;
+    background-image: none !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  #root *, .print-only * { border-color: #999 !important; }
+
+  /* ── 3. 화면 전용 UI 제거 ── */
+  aside,
+  .no-print,
+  .no-print * { display: none !important; }
+
+  /* ── 4. 인쇄 전용 블록 노출 ── */
+  .print-only { display: block !important; }
+
+  /* ── 5. 표 — 페이지 넘김 처리 ── */
+  table { width: 100% !important; border-collapse: collapse !important; }
+  thead { display: table-header-group; }   /* 장마다 머리글 반복 */
+  tr, tbody tr { break-inside: avoid; page-break-inside: avoid; }
+  th, td {
+    border: 1px solid #999 !important;
+    padding: 4px 6px !important;
+    font-size: 10pt !important;
+  }
+  th { font-weight: 600 !important; }
+
+  /* ── 6. 분석 조건 요약 ── */
+  .print-summary { margin-bottom: 8mm; }
+  .print-summary-title {
+    font-size: 15pt !important;
+    font-weight: 700 !important;
+    margin-bottom: 3mm;
+    padding-bottom: 2mm;
+    border-bottom: 1.5px solid #111 !important;
+  }
+  .print-summary-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 1.2mm 5mm;
+    font-size: 10pt !important;
+  }
+  .print-summary-row { display: contents; }
+  .print-summary-label { font-weight: 600 !important; white-space: nowrap; }
+  .print-summary-value { word-break: break-word; }
+}

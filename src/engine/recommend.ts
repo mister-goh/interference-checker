@@ -5,7 +5,7 @@
  * given the computed interferences, then returns a ranked Recommendation list.
  *
  * Fallback order (status priority):
- *   clean > avoidable > mode-required > difficult > not-analyzable
+ *   clean > avoidable > mode-required > difficult
  *
  * Tie-break within same status (fully deterministic — required for export
  * snapshot stability):
@@ -22,8 +22,7 @@
  *                   ENABLED DRC gas (priority NH3 > O2 > H2). Never names a
  *                   disabled gas. H2 is recommended only as a fallback / when it
  *                   is the sole enabled gas.
- *   difficult     → Standard  (isobaric — no reliable mode for all-mass interference)
- *   not-analyzable → Standard (caps-gated — user should enable a required mode)
+ *   difficult     → Standard  (동질량 간섭 또는 시료 주성분 — 어떤 모드로도 해결 안 됨)
  *
  * Pure function — no React/DOM/I-O dependencies.
  */
@@ -96,7 +95,7 @@ function isModeAvailable(
  * @param weights              Per-element fractional presence (trace impurities < 1)
  * @param matrixElements       화학식 구성 원소 — 시료의 주성분이라 미량 정량 대상이
  *                             아니다. WCl6 의 W 를 미량 W 로 잴 수는 없다. 어떤 모드로도
- *                             해결되지 않으므로 분광 간섭과 무관하게 not-analyzable 로
+ *                             해결되지 않으므로 분광 간섭과 무관하게 difficult 로
  *                             확정한다. 기본값 [] — 기존 2·3·4인자 호출은 그대로 동작한다.
  * @returns One Recommendation per ICP-MS-measurable element
  */
@@ -230,17 +229,16 @@ export function recommend(
  *
  * clean          — no interferences
  * avoidable      — only low/medium polyatomic (KED ON removes them)
- * mode-required  — high polyatomic or M²⁺ where the required mode is available
+ * mode-required  — high polyatomic or M²⁺. 어떤 모드가 필요한가의 문제이지 그
+ *                  모드를 지금 기기가 보유했는지는 여기서 따지지 않는다 —
+ *                  보유 여부는 Recommendation.modeAvailable 이 따로 전달한다.
  * difficult      — isobaric interference (mode-independent, always difficult)
- * not-analyzable — required mode(s) are disabled by caps; enabling them would
- *                  resolve the interference (user action needed)
  *
  * Correction vs. original code:
  *   Low/medium M²⁺ was previously classified as 'avoidable' (:166 original).
  *   KED physically cannot remove doubly-charged ions (energy discrimination
- *   is insufficient). These cases are now mode-required (DRC ON) or
- *   not-analyzable (DRC OFF). The old comment "doubly-charged → avoidable"
- *   is removed.
+ *   is insufficient). These cases are now mode-required. The old comment
+ *   "doubly-charged → avoidable" is removed.
  */
 function classifyStatus(
   interferences: Interference[],

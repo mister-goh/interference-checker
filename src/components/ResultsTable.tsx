@@ -123,7 +123,7 @@ export function ResultsTable({
         header: '주요 간섭종',
         cell: (info) => {
           const list = info.getValue()
-          // 매트릭스 원소는 「분석 불가」를 기기 설정 문제와 공유하므로, 표에서
+          // 매트릭스 원소는 「분석 곤란」을 동질량 간섭과 공유하므로, 표에서
           // 이유를 구분할 수 있는 자리가 여기뿐이다. 간섭 목록보다 이 사실이 먼저다.
           if (info.row.original.difficultReason === 'matrix') {
             return <span className="table-faint text-xs">매트릭스 주성분</span>

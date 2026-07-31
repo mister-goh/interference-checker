@@ -16,12 +16,13 @@ const MATRIX_ELEMENTS: { key: keyof MatrixState; label: string; description: str
 
 export function MatrixToggle({ matrix, onChange }: Props) {
   return (
-    <section className="glass-card p-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-app-strong text-sm font-semibold">
-          배경 매트릭스
-        </h2>
-        <span className="text-app-faint text-xs">HNO₃ 희석 기준</span>
+    <section className="panel p-5 flex flex-col gap-3">
+      {/* 2xl 미만에서 이 패널은 360px 사이드바의 2단 그리드 안이라 폭이 ~170px다.
+          제목은 통째로 유지하고, 안 들어가면 캡션이 아랫줄로 내려간다.
+          (nowrap이 없으면 한글이 "매트릭 스"처럼 단어 중간에서 끊긴다) */}
+      <div className="flex items-baseline justify-between flex-wrap gap-x-2">
+        <h2 className="section-label whitespace-nowrap">배경 매트릭스</h2>
+        <span className="text-app-faint text-xs whitespace-nowrap">HNO₃ 희석 기준</span>
       </div>
 
       <div className="flex flex-wrap gap-4">
@@ -55,8 +56,8 @@ export function MatrixToggle({ matrix, onChange }: Props) {
               <div className="flex flex-col leading-tight">
                 <span
                   className={`text-sm font-mono font-semibold ${
-                    isOn ? 'text-accent-strong' : 'text-app-faint'
-                  }${locked ? ' text-accent' : ''}`}
+                    isOn ? 'text-app-strong' : 'text-app-faint'
+                  }`}
                 >
                   {label}
                   {locked && (
@@ -70,7 +71,7 @@ export function MatrixToggle({ matrix, onChange }: Props) {
         })}
       </div>
 
-      <p className="text-app-faintest text-xs">
+      <p className="text-app-faint text-xs">
         * C는 화합물에 C 포함 시 자동 ON — 이후 사용자 설정이 우선됩니다
       </p>
     </section>

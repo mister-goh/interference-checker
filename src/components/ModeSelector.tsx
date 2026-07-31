@@ -18,10 +18,11 @@ export function ModeSelector({ caps, onChange }: Props) {
     onChange({ ...caps, DRC: { ...caps.DRC, [gas]: !caps.DRC[gas] } })
 
   return (
-    <section className="glass-card p-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-app-strong text-sm font-semibold">측정 모드 가용성</h2>
-        <span className="text-app-faint text-xs">장비 구성 기준</span>
+    <section className="panel p-5 flex flex-col gap-3">
+      {/* MatrixToggle과 같은 제약 — 좁을 때 캡션이 아랫줄로. */}
+      <div className="flex items-baseline justify-between flex-wrap gap-x-2">
+        <h2 className="section-label whitespace-nowrap">측정 모드 가용성</h2>
+        <span className="text-app-faint text-xs whitespace-nowrap">장비 구성 기준</span>
       </div>
 
       {/* Standard — always ON, locked */}
@@ -131,8 +132,8 @@ function ModeItem({ label, description, info, isOn, locked, onToggle }: ModeItem
       <div className="flex flex-col leading-tight">
         <span
           className={`text-sm font-mono font-semibold ${
-            isOn ? 'text-accent-strong' : 'text-app-faint'
-          }${locked ? ' text-accent' : ''}`}
+            isOn ? 'text-app-strong' : 'text-app-faint'
+          }`}
         >
           {label}
           {locked && <span className="ml-1 text-app-faintest text-xs font-sans">🔒</span>}
@@ -172,7 +173,7 @@ function InfoTip({ label, info }: { label: string; info: ModeInfo }) {
       {pos &&
         createPortal(
           <div
-            className="glass-card px-3 py-2 text-xs pointer-events-none"
+            className="panel px-3 py-2 text-xs pointer-events-none"
             style={{
               position: 'fixed',
               left: Math.min(pos.x + 14, window.innerWidth - 250),

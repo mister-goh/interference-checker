@@ -16,7 +16,7 @@ export function PresetBar({ presets, activePresetId, onActivate, onOpenManager }
   const active = presets.find((p) => p.id === activePresetId) ?? null
 
   return (
-    <div className="glass-card px-4 py-3 flex flex-wrap items-center gap-2">
+    <div className="panel px-4 py-3 flex flex-wrap items-center gap-2">
       <span className="text-app-muted text-xs mr-1">보증 원소</span>
 
       {presets.length === 0 ? (

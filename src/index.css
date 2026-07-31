@@ -2,102 +2,176 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ─────────────────────────────────────────
-   Theme tokens (CSS variables).
-   Base :root = LIGHT (default theme).
-   :root[data-theme="dark"] = DARK override (the original look, preserved).
-   Glassmorphism kept in both; data table stays high-contrast (WCAG AA).
-───────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════
+   Chassis & Argon — ICP-MS 간섭 분석기의 시각 언어
+
+   두 가지 원칙이 이 파일 전체를 지배한다.
+
+   1) 크롬은 무채색, 데이터가 색을 가진다.
+      이 앱은 이미 의미에 18개 색을 쓴다 — 판정 5 + 심각도 3 + 주기율표 10.
+      크롬까지 채도를 가지면 그 의미색들이 읽히지 않는다. 그래서 표면·텍스트·
+      경계는 전부 파란기 없는 진짜 중성 회색(chassis)이고, 유일한 액센트는
+      argon 하나이며 인터랙션에만 쓴다.
+
+   2) 액센트는 아르곤이다.
+      이 앱이 존재하는 이유가 6000K 아르곤 플라즈마 안에서 측정하기 때문이고,
+      여기 나오는 모든 간섭이 Ar 기반이다 (⁴⁰Ar³⁵Cl⁺, ⁴⁰Ar₂⁺, ⁴⁰Ar¹⁶O⁺).
+      Ar 방출선은 보라(~420nm)고 실제 Ar 플라즈마는 라일락으로 보인다.
+      액센트 색은 이 도구의 물리에서 나왔다.
+
+   표면은 뜨지 않고 맞물린다: 그림자가 아니라 1px 룰과 명도 단차로 나눈다.
+   그림자 예산은 모달 하나뿐 — 모달은 진짜로 위에 떠 있으니까.
+═══════════════════════════════════════════════════════════ */
+
+/* ── 서체 ──
+   서브셋은 scripts/subset-fonts.mjs가 만든다 (npm run fonts:subset).
+   public/이 아니라 src/에 두는 이유는 그 스크립트 주석 참고 — 요약하면
+   오프라인 단일파일 빌드에서 base64 인라인되려면 vite 에셋 파이프라인을 타야 한다.
+
+   Sans KR = 한글 UI. Mono = 데이터이자 디스플레이.
+   Condensed를 쓰지 않은 이유도 그 스크립트에 적어뒀다 (한글이 없다). */
+@font-face {
+  font-family: 'Plex KR';
+  src: url('./fonts/plex-kr-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex KR';
+  src: url('./fonts/plex-kr-600.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex Mono';
+  src: url('./fonts/plex-mono-400.woff2') format('woff2');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex Mono';
+  src: url('./fonts/plex-mono-600.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 @layer base {
   :root {
-    /* App background */
-    --app-gradient: linear-gradient(135deg, #eef2f7 0%, #e2ecf6 40%, #e9f1f9 70%, #f3f6fa 100%);
-    --orb-1: radial-gradient(circle, rgba(56, 189, 248, 0.10) 0%, transparent 70%);
-    --orb-2: radial-gradient(circle, rgba(99, 102, 241, 0.08) 0%, transparent 70%);
+    /* ── Chassis: 파란기를 완전히 뺀 중성 회색 ──
+       예전 팔레트는 전부 Tailwind slate(#0f172a, #334155…)였다. slate는 파란
+       색조가 있어서 sky 액센트와 함께 "기본값" 인상을 만든다. 여기 값들은
+       아노다이징 알루미늄 계열의 진짜 중성 회색이다. */
+    --chassis:     #e6e7e3;  /* 바탕 — 계측기 섀시 */
+    --field:       #fbfbf9;  /* 패널/표 — 섀시 위에 올린 판 */
+    --field-sunk:  #efefec;  /* 눌린 면 — 표 헤더, 비활성 */
+    --rule:        #cdcec8;  /* 헤어라인 — 경계를 만드는 주역 */
+    --rule-strong: #b3b4ad;
 
-    /* Text levels (collapse of the old white/XX opacities) */
-    --text-strong:   #0f172a;
-    --text:          #334155;
-    --text-muted:    #64748b;
-    --text-faint:    #94a3b8;
-    --text-faintest: #b4bdc9;
+    /* ── 잉크 5단계 ──
+       사다리 전체가 예전보다 어둡다. 이유:
+       text-app-faint(ink-400)는 "이 화합물에는 등록된 동족 원소가 없습니다" 같은
+       진짜 문장을 11px로 37곳에서 그린다. 예전 값(#94a3b8 계열)은 대비 2.95로
+       AA(4.5)에 한참 못 미쳤다 — 개편 전에도 그랬다.
+       흰 배경에서 4.5:1을 넘기려면 상당히 어두워야 해서, 아래 네 단계(900/700/500/400)를
+       전부 AA 통과선 안으로 밀어 넣고 300만 장식용(구분점·자물쇠 글리프)으로 남겼다.
+       측정값은 index.css 하단 주석 참고. */
+    --ink-900: #1a1a17;  /* 16.8:1 — 제목, 데이터 */
+    --ink-700: #45453f;  /*  9.3:1 — 본문 */
+    --ink-500: #62625b;  /*  6.0:1 — 보조 */
+    --ink-400: #74746c;  /*  4.6:1 — 캡션. 작은 글자 AA 하한선 */
+    --ink-300: #8e8e85;  /*  3.2:1 — 장식 전용(구분점 등). 본문 금지 */
 
-    /* Accent (was text-sky-*) + state colors */
-    --accent:        #0369a1;
-    --accent-strong: #0284c7;
-    --warn:          #b45309;
-    --err:           #b91c1c;
-    --violet:        #6d28d9;
-    --pink:          #be185d;
-    --border-app:    rgba(15, 23, 42, 0.10);
+    /* Argon — 유일한 액센트. 아껴 쓴다. */
+    --argon:      #6b4fd8;
+    --argon-deep: #5236be;
+    --argon-wash: rgba(107, 79, 216, 0.10);
+    --argon-ring: rgba(107, 79, 216, 0.30);
 
-    /* Subtle surfaces for modal/popup (theme-aware) */
-    --surface-subtle: rgba(15, 23, 42, 0.035);
-    --surface-accent: rgba(2, 132, 199, 0.08);
-    /* Solid (opaque) panel for modals — uniform brightness, no backdrop bleed */
-    --panel-bg:     #ffffff;
-    --panel-border: rgba(15, 23, 42, 0.12);
-    --panel-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+    /* 상태색 — 무채색 크롬 위에서 의미를 가지는 값들 */
+    --warn:   #9a5b06;
+    --err:    #b3261e;
+    --violet: #6b4fd8;
+    --pink:   #a81f5d;
 
-    /* Glass chrome */
-    --glass-bg:     rgba(255, 255, 255, 0.55);
-    --glass-border: rgba(15, 23, 42, 0.08);
-    --glass-blur:   16px;
-    --glass-shadow: 0 8px 28px rgba(15, 23, 42, 0.10);
+    /* 이전 이름 유지 (tsx에서 직접 참조하고 있음) */
+    --accent:        var(--argon);
+    --accent-strong: var(--argon-deep);
+    --border-app:    var(--rule);
 
-    /* Inputs */
-    --input-bg:          rgba(255, 255, 255, 0.70);
-    --input-border:      rgba(15, 23, 42, 0.12);
-    --input-text:        #0f172a;
-    --input-placeholder: rgba(15, 23, 42, 0.40);
-    --input-focus-bg:     rgba(255, 255, 255, 0.92);
-    --input-focus-border: rgba(2, 132, 199, 0.55);
-    --input-focus-ring:   rgba(2, 132, 199, 0.16);
+    --surface-subtle: rgba(26, 26, 23, 0.04);
+    --surface-accent: var(--argon-wash);
 
-    /* Buttons */
-    --btn-bg:          rgba(255, 255, 255, 0.65);
-    --btn-border:      rgba(15, 23, 42, 0.12);
-    --btn-text:        #334155;
-    --btn-hover-bg:    rgba(255, 255, 255, 0.90);
-    --btn-hover-border: rgba(15, 23, 42, 0.22);
-    --btn-active-bg:   rgba(255, 255, 255, 0.50);
-    --btn-primary-bg:        rgba(2, 132, 199, 0.14);
-    --btn-primary-border:    rgba(2, 132, 199, 0.45);
-    --btn-primary-text:      #0369a1;
-    --btn-primary-hover-bg:  rgba(2, 132, 199, 0.24);
-    --btn-primary-hover-border: rgba(2, 132, 199, 0.65);
-    --btn-primary-hover-text: #075985;
+    /* 모달 — 이 앱에서 그림자를 가지는 유일한 표면 */
+    --panel-bg:     #fbfbf9;
+    --panel-border: var(--rule-strong);
+    --panel-shadow: 0 24px 64px -12px rgba(26, 26, 23, 0.28);
+    --scrim:        rgba(26, 26, 23, 0.40);
 
-    /* Favorite chip */
-    --chip-bg:          rgba(2, 132, 199, 0.10);
-    --chip-border:      rgba(2, 132, 199, 0.30);
-    --chip-text:        #0369a1;
-    --chip-hover-bg:    rgba(2, 132, 199, 0.18);
-    --chip-hover-border: rgba(2, 132, 199, 0.50);
-    --chip-hover-text:  #075985;
-    --chip-active-bg:   rgba(2, 132, 199, 0.24);
-    --chip-active-border: rgba(2, 132, 199, 0.62);
-    --chip-active-text: #075985;
+    /* 입력 */
+    --input-bg:          #ffffff;
+    --input-border:      var(--rule-strong);
+    --input-text:        var(--ink-900);
+    --input-placeholder: var(--ink-400);
+    --input-focus-border: var(--argon);
+    --input-focus-ring:   var(--argon-ring);
 
-    /* Toggle switch */
-    --toggle-on:  rgba(2, 132, 199, 0.85);
-    --toggle-off: rgba(15, 23, 42, 0.18);
+    /* 버튼 */
+    --btn-bg:           #ffffff;
+    --btn-border:       var(--rule-strong);
+    --btn-text:         var(--ink-700);
+    --btn-hover-bg:     var(--field-sunk);
+    --btn-hover-border: var(--ink-400);
+    --btn-active-bg:    #e4e4e0;
+    /* 주 동작 버튼은 채워진 면이 아니라 argon 윤곽이다.
+       .btn-primary는 이 앱에 9곳 있다 — 전부 solid로 칠하면 페이지가 보라색으로
+       도배되고, 그러면 정작 시그니처(추천 m/z)가 눈에 안 띈다. 면(solid)은
+       호버에서만. */
+    --btn-primary-bg:         var(--argon-wash);
+    --btn-primary-border:     var(--argon);
+    --btn-primary-text:       var(--argon-deep);
+    --btn-primary-hover-bg:   var(--argon);
+    --btn-primary-hover-border: var(--argon);
+    --btn-primary-hover-text: #ffffff;
+
+    /* 즐겨찾기 칩 */
+    --chip-bg:           #ffffff;
+    --chip-border:       var(--rule-strong);
+    --chip-text:         var(--ink-700);
+    --chip-hover-bg:     var(--argon-wash);
+    --chip-hover-border: var(--argon);
+    --chip-hover-text:   var(--argon-deep);
+    --chip-active-bg:     var(--argon-wash);
+    --chip-active-border: var(--argon);
+    --chip-active-text:   var(--argon-deep);
+
+    /* 토글 — argon이 아니라 중성 먹색.
+       화면에 토글이 상시 8개 떠 있다(매트릭스 6 + 모드 5). 전부 액센트색이면
+       사이드바가 보라색 사다리가 된다. 켜짐/꺼짐은 썸의 위치와 명도 대비로 충분히
+       읽히고, argon은 답(추천 m/z)에만 쓴다. */
+    --toggle-on:    var(--ink-700);
+    --toggle-off:   #c4c5be;
     --toggle-thumb: #ffffff;
 
-    /* Data table (high-contrast light) */
-    --table-bg:        #ffffff;
-    --table-text:      #0f172a;
-    --table-head-bg:   #eef2f7;
-    --table-head-text: #0f172a;
-    --table-head-border: rgba(15, 23, 42, 0.12);
-    --table-head-hover-bg: #e2e8f0;
-    --table-row-border: rgba(15, 23, 42, 0.07);
-    --table-row-hover:  #eef4fb;
-    --table-selected-bg: #e0efff;
-    --table-selected-bar: #0284c7;
-    --table-text-dim:   #475569;
-    --table-text-faint: #64748b;
+    /* 데이터 표 — 고대비 필수 (아래 .data-table 주석 참고) */
+    --table-bg:          var(--field);
+    --table-text:        var(--ink-900);
+    --table-head-bg:     var(--field-sunk);
+    --table-head-text:   var(--ink-900);
+    --table-head-border: var(--rule-strong);
+    --table-head-hover-bg: #e6e6e2;
+    --table-row-border:  #e8e8e4;
+    --table-row-hover:   #f2f2ef;
+    --table-selected-bg: var(--argon-wash);
+    --table-selected-bar: var(--argon);
+    --table-text-dim:    var(--ink-700);
+    --table-text-faint:  var(--ink-500);
+
+    /* ── 아래 세 블록(판정·심각도·주기율표)은 의미를 담은 색이고
+       대비비가 검증되어 있다. 개편에서 의도적으로 보존했다. ── */
 
     /* Status badges (dark text on light tint — AA verified) */
     --badge-clean-bg: #dcfce7;         --badge-clean-fg: #166534;
@@ -109,7 +183,7 @@
     /* Severity pills */
     --sev-high-bg: #fee2e2;   --sev-high-fg: #991b1b;   --sev-high-border: rgba(185, 28, 28, 0.30);
     --sev-medium-bg: #fef3c7; --sev-medium-fg: #854d0e; --sev-medium-border: rgba(180, 83, 9, 0.30);
-    --sev-low-bg: #e2e8f0;    --sev-low-fg: #334155;    --sev-low-border: rgba(71, 85, 105, 0.30);
+    --sev-low-bg: #e8e8e4;    --sev-low-fg: #45453f;    --sev-low-border: rgba(69, 69, 63, 0.30);
 
     /* Periodic-table category colors (light: light tint bg + dark fg, AA-conscious) */
     --ptab-alkali-metal-bg: #f87171;          --ptab-alkali-metal-fg: #450a0a;
@@ -122,94 +196,102 @@
     --ptab-noble-gas-bg: #7dd3fc;             --ptab-noble-gas-fg: #082f49;
     --ptab-lanthanide-bg: #c4b5fd;            --ptab-lanthanide-fg: #2e1065;
     --ptab-actinide-bg: #f0abfc;              --ptab-actinide-fg: #4a044e;
-    --ptab-cell-border: rgba(15, 23, 42, 0.28);
+    --ptab-cell-border: rgba(26, 26, 23, 0.28);
+
+    /* 스파인 (MassSpine) */
+    --spine-axis:   var(--ink-400);
+    --spine-bar:    #a9aaa2;  /* 동위원소 막대 — 기본은 조용하게 */
+    --spine-pick:   var(--argon);
   }
 
-  :root[data-theme="dark"] {
-    --app-gradient: linear-gradient(135deg, #0f172a 0%, #1e3a5f 40%, #0d2b45 70%, #0f172a 100%);
-    --orb-1: radial-gradient(circle, rgba(56, 189, 248, 0.07) 0%, transparent 70%);
-    --orb-2: radial-gradient(circle, rgba(99, 102, 241, 0.07) 0%, transparent 70%);
+  :root[data-theme='dark'] {
+    /* 다크도 같은 규칙 — 파란기 없는 중성 그래파이트.
+       예전 다크는 텍스트가 rgba(255,255,255,0.62) 식이었고 라이트는 solid hex라
+       두 테마가 비대칭이었다. 여기선 양쪽 다 solid로 통일한다. */
+    --chassis:     #131312;
+    --field:       #1c1c1a;
+    --field-sunk:  #242422;
+    --rule:        #34342f;
+    --rule-strong: #4a4a44;
 
-    --text-strong:   rgba(255, 255, 255, 0.92);
-    --text:          rgba(255, 255, 255, 0.62);
-    --text-muted:    rgba(255, 255, 255, 0.42);
-    --text-faint:    rgba(255, 255, 255, 0.32);
-    --text-faintest: rgba(255, 255, 255, 0.25);
+    /* 라이트와 같은 규칙 — 400까지는 작은 글자 AA, 300은 장식 전용. */
+    --ink-900: #f1f1ec;  /* 15.1:1 */
+    --ink-700: #c2c2b9;  /*  9.5:1 */
+    --ink-500: #8e8e85;  /*  5.2:1 */
+    --ink-400: #85857b;  /*  4.5:1 — 캡션 하한선 */
+    --ink-300: #6f6f66;  /*  3.2:1 — 장식 전용 */
 
-    --accent:        #bae6fd;
-    --accent-strong: #7dd3fc;
-    --warn:          #fcd34d;
-    --err:           #fca5a5;
-    --violet:        #c4b5fd;
-    --pink:          #f9a8d4;
-    --border-app:    rgba(255, 255, 255, 0.10);
+    --argon:      #a28cf2;
+    --argon-deep: #bca9ff;
+    --argon-wash: rgba(162, 140, 242, 0.14);
+    --argon-ring: rgba(162, 140, 242, 0.35);
+
+    --warn:   #e8b339;
+    --err:    #f08a80;
+    --violet: #a28cf2;
+    --pink:   #f091b8;
+
     --surface-subtle: rgba(255, 255, 255, 0.05);
-    --surface-accent: rgba(56, 189, 248, 0.12);
-    --panel-bg:     #1e293b;
-    --panel-border: rgba(255, 255, 255, 0.12);
-    --panel-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 
-    --glass-bg:     rgba(255, 255, 255, 0.10);
-    --glass-border: rgba(255, 255, 255, 0.20);
-    --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.30);
+    --panel-bg:     #1c1c1a;
+    --panel-border: var(--rule-strong);
+    --panel-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.70);
+    --scrim:        rgba(10, 10, 9, 0.65);
 
-    --input-bg:          rgba(255, 255, 255, 0.07);
-    --input-border:      rgba(255, 255, 255, 0.18);
-    --input-text:        #ffffff;
-    --input-placeholder: rgba(255, 255, 255, 0.35);
-    --input-focus-bg:     rgba(255, 255, 255, 0.11);
-    --input-focus-border: rgba(56, 189, 248, 0.55);
-    --input-focus-ring:   rgba(56, 189, 248, 0.14);
+    --input-bg:          #131312;
+    --input-border:      var(--rule-strong);
+    --input-text:        var(--ink-900);
+    --input-placeholder: var(--ink-400);
 
-    --btn-bg:          rgba(255, 255, 255, 0.09);
-    --btn-border:      rgba(255, 255, 255, 0.18);
-    --btn-text:        rgba(255, 255, 255, 0.88);
-    --btn-hover-bg:    rgba(255, 255, 255, 0.16);
-    --btn-hover-border: rgba(255, 255, 255, 0.32);
-    --btn-active-bg:   rgba(255, 255, 255, 0.07);
-    --btn-primary-bg:        rgba(56, 189, 248, 0.18);
-    --btn-primary-border:    rgba(56, 189, 248, 0.40);
-    --btn-primary-text:      #bae6fd;
-    --btn-primary-hover-bg:  rgba(56, 189, 248, 0.28);
-    --btn-primary-hover-border: rgba(56, 189, 248, 0.60);
-    --btn-primary-hover-text: #ffffff;
+    --btn-bg:           #242422;
+    --btn-border:       var(--rule-strong);
+    --btn-text:         var(--ink-700);
+    --btn-hover-bg:     #2e2e2b;
+    --btn-hover-border: var(--ink-400);
+    --btn-active-bg:    #1a1a18;
+    --btn-primary-bg:         var(--argon-wash);
+    --btn-primary-border:     var(--argon);
+    --btn-primary-text:       var(--argon-deep);
+    --btn-primary-hover-bg:   var(--argon);
+    --btn-primary-hover-border: var(--argon);
+    --btn-primary-hover-text: #16121f;
 
-    --chip-bg:          rgba(56, 189, 248, 0.10);
-    --chip-border:      rgba(56, 189, 248, 0.28);
-    --chip-text:        #bae6fd;
-    --chip-hover-bg:    rgba(56, 189, 248, 0.20);
-    --chip-hover-border: rgba(56, 189, 248, 0.50);
-    --chip-hover-text:  #ffffff;
-    --chip-active-bg:   rgba(56, 189, 248, 0.28);
-    --chip-active-border: rgba(56, 189, 248, 0.65);
-    --chip-active-text: #ffffff;
+    --chip-bg:           #242422;
+    --chip-border:       var(--rule-strong);
+    --chip-text:         var(--ink-700);
+    --chip-hover-bg:     var(--argon-wash);
+    --chip-hover-border: var(--argon);
+    --chip-hover-text:   var(--argon-deep);
+    --chip-active-bg:     var(--argon-wash);
+    --chip-active-border: var(--argon);
+    --chip-active-text:   var(--argon-deep);
 
-    --toggle-on:  rgba(56, 189, 248, 0.60);
-    --toggle-off: rgba(255, 255, 255, 0.15);
+    --toggle-on:    var(--ink-500);
+    --toggle-off:   #45453f;
     --toggle-thumb: #ffffff;
 
-    --table-bg:        #0f172a;
-    --table-text:      #e2e8f0;
-    --table-head-bg:   #1e293b;
-    --table-head-text: #f1f5f9;
-    --table-head-border: rgba(255, 255, 255, 0.10);
-    --table-head-hover-bg: #263248;
-    --table-row-border: rgba(255, 255, 255, 0.05);
-    --table-row-hover:  #1e293b;
-    --table-selected-bg: #1a3252;
-    --table-selected-bar: #38bdf8;
-    --table-text-dim:   #cbd5e1;
-    --table-text-faint: #94a3b8;
+    --table-bg:          var(--field);
+    --table-text:        var(--ink-900);
+    --table-head-bg:     var(--field-sunk);
+    --table-head-text:   var(--ink-900);
+    --table-head-border: var(--rule-strong);
+    --table-head-hover-bg: #2e2e2b;
+    --table-row-border:  #292926;
+    --table-row-hover:   #242422;
+    --table-selected-bg: var(--argon-wash);
+    --table-selected-bar: var(--argon);
+    --table-text-dim:    var(--ink-700);
+    --table-text-faint:  var(--ink-500);
 
     --badge-clean-bg: #14532d;         --badge-clean-fg: #86efac;
     --badge-avoidable-bg: #713f12;     --badge-avoidable-fg: #fde68a;
     --badge-mode-required-bg: #1e3a5f; --badge-mode-required-fg: #93c5fd;
     --badge-difficult-bg: #450a0a;     --badge-difficult-fg: #fca5a5;
-    --badge-not-analyzable-bg: #1e1b3a; --badge-not-analyzable-fg: #c4b5fd;
+    --badge-not-analyzable-bg: #2a1b52; --badge-not-analyzable-fg: #c4b5fd;
 
     --sev-high-bg: rgba(127, 29, 29, 0.5);  --sev-high-fg: #fca5a5;   --sev-high-border: rgba(185, 28, 28, 0.4);
     --sev-medium-bg: rgba(120, 53, 15, 0.5); --sev-medium-fg: #fde68a; --sev-medium-border: rgba(180, 83, 9, 0.4);
-    --sev-low-bg: rgba(30, 41, 59, 0.7);    --sev-low-fg: #cbd5e1;    --sev-low-border: rgba(71, 85, 105, 0.4);
+    --sev-low-bg: #2e2e2b;                  --sev-low-fg: #c2c2b9;    --sev-low-border: rgba(194, 194, 185, 0.28);
 
     /* Periodic-table category colors (dark: deep bg + light fg) */
     --ptab-alkali-metal-bg: #b91c1c;          --ptab-alkali-metal-fg: #fee2e2;
@@ -223,164 +305,207 @@
     --ptab-lanthanide-bg: #6d28d9;            --ptab-lanthanide-fg: #ede9fe;
     --ptab-actinide-bg: #a21caf;              --ptab-actinide-fg: #fae8ff;
     --ptab-cell-border: rgba(255, 255, 255, 0.28);
+
+    --spine-axis: var(--ink-400);
+    --spine-grid: #2b2b28;
+    --spine-bar:  #6a6a63;
+    --spine-pick: var(--argon);
   }
 
   html {
-    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic',
-      system-ui, -apple-system, sans-serif;
+    font-family: 'Plex KR', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+    /* 루트 폰트 크기는 건드리지 않는다(16px 유지).
+       여기서 13px로 낮추면 Tailwind의 rem 기반 간격(gap-4, px-4…)이 전부 19%
+       줄어들어 멀쩡한 레이아웃이 통째로 압축된다. 타입 스케일은 간격이 아니므로
+       tailwind.config.js의 fontSize에서 따로 정의한다. */
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     min-height: 100vh;
-    background: var(--app-gradient);
-    background-attachment: fixed;
-    position: relative;
-    color: var(--text);
+    /* 그라디언트도 오브도 없다. 섀시는 평평하다. */
+    background: var(--chassis);
+    color: var(--ink-700);
+    line-height: 1.5;
+
+    /* 한글 조판의 핵심 한 줄.
+       기본값(word-break: normal)에서 브라우저는 한글을 음절 아무 데서나 끊는다 —
+       "배경 매트릭스"가 "배경 매트릭 / 스"가 되고 "암모니아"가 "암모니 / 아"가 된다.
+       keep-all은 띄어쓰기에서만 끊게 한다. 좁은 패널이 많은 이 UI에선 필수. */
+    word-break: keep-all;
+    /* 단, 끊을 데가 없는 긴 문자열(화학식·CAS)은 넘치느니 끊는다. */
+    overflow-wrap: break-word;
   }
 
-  /* Subtle ambient orbs */
-  body::before {
-    content: '';
-    position: fixed;
-    top: -20%;
-    left: -10%;
-    width: 55%;
-    height: 55%;
-    border-radius: 50%;
-    background: var(--orb-1);
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  body::after {
-    content: '';
-    position: fixed;
-    bottom: -20%;
-    right: -10%;
-    width: 55%;
-    height: 55%;
-    border-radius: 50%;
-    background: var(--orb-2);
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  #root {
-    position: relative;
-    z-index: 1;
+  /* 숫자는 항상 자리를 지킨다 — 표에서 m/z와 존재비가 열로 정렬되어야 한다. */
+  code, kbd, samp, pre, .font-mono {
+    font-variant-numeric: tabular-nums;
   }
 
   * {
     box-sizing: border-box;
   }
+
+  /* 품질 바닥: 키보드 포커스는 언제나 보인다. argon이 여기 쓰인다. */
+  :focus-visible {
+    outline: 2px solid var(--argon);
+    outline-offset: 2px;
+    border-radius: 1px;
+  }
+
+  /* 품질 바닥: 모션을 줄이라고 했으면 줄인다. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 @layer components {
-  /* ── Semantic text / border helpers (theme-aware) ── */
-  .text-app-strong   { color: var(--text-strong); }
-  .text-app          { color: var(--text); }
-  .text-app-muted    { color: var(--text-muted); }
-  .text-app-faint    { color: var(--text-faint); }
-  .text-app-faintest { color: var(--text-faintest); }
-  .text-accent       { color: var(--accent); }
-  .text-accent-strong { color: var(--accent-strong); }
+  /* ── 텍스트/경계 헬퍼 (테마 인식) ── */
+  .text-app-strong   { color: var(--ink-900); }
+  .text-app          { color: var(--ink-700); }
+  .text-app-muted    { color: var(--ink-500); }
+  .text-app-faint    { color: var(--ink-400); }
+  .text-app-faintest { color: var(--ink-300); }
+  .text-accent       { color: var(--argon); }
+  .text-accent-strong { color: var(--argon-deep); }
   .table-dim         { color: var(--table-text-dim); }
   .table-faint       { color: var(--table-text-faint); }
   .text-warn         { color: var(--warn); }
   .text-err          { color: var(--err); }
   .text-violet-themed { color: var(--violet); }
   .text-pink-themed  { color: var(--pink); }
-  .border-app        { border-color: var(--border-app); }
+  .border-app        { border-color: var(--rule); }
   .surface-subtle    { background: var(--surface-subtle); }
   .surface-accent    { background: var(--surface-accent); }
-  .surface-panel {
+
+  /* ── 디스플레이 레지스터 ──
+     Mono를 크게, 자간 좁혀서. 계측기 판독창의 목소리.
+     한글에는 Mono에 글리프가 없어 Plex KR로 자동 폴백된다 (스택 순서대로). */
+  .display {
+    font-family: 'Plex Mono', 'Plex KR', ui-monospace, monospace;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink-900);
+  }
+
+  /* 섹션 라벨 — 한글이므로 대문자·넓은 자간(라틴 장치)을 쓰지 않는다.
+     크기와 무게와 색으로만 위계를 만든다. */
+  .section-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink-900);
+    letter-spacing: -0.01em;
+  }
+
+  /* 데이터 수치 — m/z 페이로드 */
+  .readout {
+    font-family: 'Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  /* ── 표면 ──
+     .panel은 뜨지 않는다. 룰과 명도로만 섀시와 구분된다. 그림자 없음.
+     (이전 이름: .glass-card — 유리가 사라졌으므로 이름도 바꿨다.) */
+  .panel {
+    background: var(--field);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+  }
+
+  /* 유일하게 그림자를 가지는 표면 — 모달은 실제로 위에 떠 있다.
+     (이전 이름: .surface-panel) */
+  .panel-raised {
     background: var(--panel-bg);
     border: 1px solid var(--panel-border);
     box-shadow: var(--panel-shadow);
-    border-radius: 1rem;
+    border-radius: 2px;
   }
 
-  /* ── Glass chrome ── */
-  .glass-card {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    box-shadow: var(--glass-shadow);
-    border-radius: 1rem;
-  }
-
-  .glass-input {
+  /* ── 입력 (이전 이름: .glass-input) ── */
+  .field {
     background: var(--input-bg);
     border: 1px solid var(--input-border);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-radius: 0.75rem;
+    border-radius: 2px;
     color: var(--input-text);
     outline: none;
-    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+    transition: border-color 0.12s, box-shadow 0.12s;
   }
 
-  .glass-input::placeholder {
+  .field::placeholder {
     color: var(--input-placeholder);
   }
 
-  .glass-input:focus {
-    background: var(--input-focus-bg);
+  .field:focus {
     border-color: var(--input-focus-border);
     box-shadow: 0 0 0 3px var(--input-focus-ring);
   }
 
-  .glass-btn {
+  /* ── 버튼 (이전 이름: .glass-btn / .glass-btn-primary) ──
+     호버에서 들어올리지(translateY) 않는다. 계측기 버튼은 색만 바뀐다. */
+  .btn {
     background: var(--btn-bg);
     border: 1px solid var(--btn-border);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-radius: 0.75rem;
+    border-radius: 2px;
     color: var(--btn-text);
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background 0.12s, border-color 0.12s;
   }
 
-  .glass-btn:hover {
+  .btn:hover:not(:disabled) {
     background: var(--btn-hover-bg);
     border-color: var(--btn-hover-border);
   }
 
-  .glass-btn:active {
+  .btn:active:not(:disabled) {
     background: var(--btn-active-bg);
   }
 
-  .glass-btn-primary {
-    background: var(--btn-primary-bg);
-    border: 1px solid var(--btn-primary-border);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-radius: 0.75rem;
-    color: var(--btn-primary-text);
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
-  .glass-btn-primary:hover {
+  /* 페이지에서 argon이 면(solid)으로 나타나는 유일한 곳 — 주 동작. */
+  .btn-primary {
+    background: var(--btn-primary-bg);
+    border: 1px solid var(--btn-primary-border);
+    border-radius: 2px;
+    color: var(--btn-primary-text);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+
+  .btn-primary:hover:not(:disabled) {
     background: var(--btn-primary-hover-bg);
     border-color: var(--btn-primary-hover-border);
     color: var(--btn-primary-hover-text);
   }
 
-  /* Favorite compound chip */
+  .btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* ── 즐겨찾기 칩 ── */
   .fav-chip {
     background: var(--chip-bg);
     border: 1px solid var(--chip-border);
-    border-radius: 9999px;
+    border-radius: 2px;
     color: var(--chip-text);
-    font-size: 0.8125rem;
-    padding: 0.2rem 0.75rem;
+    font-size: 0.75rem;
+    padding: 0.2rem 0.6rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
     white-space: nowrap;
   }
 
@@ -394,26 +519,27 @@
     background: var(--chip-active-bg);
     border-color: var(--chip-active-border);
     color: var(--chip-active-text);
+    font-weight: 600;
   }
 
   .fav-chip-delete {
     opacity: 0.5;
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     line-height: 1;
-    transition: opacity 0.15s;
+    transition: opacity 0.12s;
   }
 
   .fav-chip:hover .fav-chip-delete {
     opacity: 0.9;
   }
 
-  /* Toggle switch */
+  /* ── 토글 — 스위치이므로 pill 유지 ── */
   .toggle-track {
     width: 2.25rem;
     height: 1.25rem;
     border-radius: 9999px;
     cursor: pointer;
-    transition: background 0.2s;
+    transition: background 0.15s;
     display: flex;
     align-items: center;
     padding: 0 0.1875rem;
@@ -428,22 +554,20 @@
     height: 0.875rem;
     border-radius: 50%;
     background: var(--toggle-thumb);
-    transition: transform 0.2s;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    transition: transform 0.15s;
   }
 
   .toggle-track.on  .toggle-thumb { transform: translateX(1rem); }
   .toggle-track.off .toggle-thumb { transform: translateX(0); }
 
-  /* ── Data table — HIGH CONTRAST (WCAG AA required) in both themes ──
-     Light: #0f172a text on #ffffff ≈ 17:1; dark: #e2e8f0 on #0f172a ≈ 14.5:1.
-     Badge/severity tints verified ≥4.5:1 (light, dark text on light tint) and
-     ≥5:1 (dark, light text on dark tint).
-  */
+  /* ── 데이터 표 — 양 테마에서 고대비 필수 (WCAG AA) ──
+     Light: #1a1a17 on #fbfbf9 ≈ 16:1. Dark: #f1f1ec on #1c1c1a ≈ 15:1.
+     판정/심각도 틴트는 라이트에서 어두운 글자 on 밝은 틴트 ≥4.5:1,
+     다크에서 밝은 글자 on 어두운 틴트 ≥5:1로 검증된 값을 그대로 쓴다. */
   .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     background: var(--table-bg);
     color: var(--table-text);
   }
@@ -456,9 +580,10 @@
   }
 
   .data-table thead th {
-    padding: 0.75rem 1rem;
+    padding: 0.6rem 1rem;
     text-align: left;
     font-weight: 600;
+    font-size: 0.75rem;
     color: var(--table-head-text);
     white-space: nowrap;
     user-select: none;
@@ -485,27 +610,27 @@
 
   .data-table tbody tr.selected {
     background: var(--table-selected-bg);
-    border-left: 3px solid var(--table-selected-bar);
+    border-left: 2px solid var(--table-selected-bar);
   }
 
   .data-table tbody tr.selected td:first-child {
-    padding-left: calc(1rem - 3px);
+    padding-left: calc(1rem - 2px);
   }
 
   .data-table tbody td {
-    padding: 0.6875rem 1rem;
+    padding: 0.55rem 1rem;
     color: var(--table-text);
     vertical-align: middle;
   }
 
-  /* Status badges */
+  /* ── 판정 뱃지 ── */
   .badge {
     display: inline-flex;
     align-items: center;
-    padding: 0.125rem 0.5rem;
-    border-radius: 9999px;
-    font-size: 0.75rem;
-    font-weight: 500;
+    padding: 0.1rem 0.45rem;
+    border-radius: 2px;
+    font-size: 0.6875rem;
+    font-weight: 600;
     white-space: nowrap;
   }
 
@@ -515,12 +640,25 @@
   .badge-difficult     { background: var(--badge-difficult-bg);     color: var(--badge-difficult-fg); }
   .badge-not-analyzable { background: var(--badge-not-analyzable-bg); color: var(--badge-not-analyzable-fg); }
 
-  /* Severity pills */
-  .sev-high   { background: var(--sev-high-bg);   color: var(--sev-high-fg);   border: 1px solid var(--sev-high-border);   border-radius: 0.25rem; padding: 0 0.375rem; font-size: 0.75rem; }
-  .sev-medium { background: var(--sev-medium-bg); color: var(--sev-medium-fg); border: 1px solid var(--sev-medium-border); border-radius: 0.25rem; padding: 0 0.375rem; font-size: 0.75rem; }
-  .sev-low    { background: var(--sev-low-bg);    color: var(--sev-low-fg);    border: 1px solid var(--sev-low-border);    border-radius: 0.25rem; padding: 0 0.375rem; font-size: 0.75rem; }
+  /* ── 심각도 필 — 순서형이므로 색을 가진다 ── */
+  .sev-high   { background: var(--sev-high-bg);   color: var(--sev-high-fg);   border: 1px solid var(--sev-high-border);   border-radius: 2px; padding: 0 0.375rem; font-size: 0.6875rem; }
+  .sev-medium { background: var(--sev-medium-bg); color: var(--sev-medium-fg); border: 1px solid var(--sev-medium-border); border-radius: 2px; padding: 0 0.375rem; font-size: 0.6875rem; }
+  .sev-low    { background: var(--sev-low-bg);    color: var(--sev-low-fg);    border: 1px solid var(--sev-low-border);    border-radius: 2px; padding: 0 0.375rem; font-size: 0.6875rem; }
 
-  /* Periodic-table cells (element picker) */
+  /* ── 간섭 유형 칩 — 명목형 데이터다. 색을 주지 않는다. ──
+     동질량/다원자/이중하전은 순서가 없는 분류라서 색으로 구분할 이유가 없다.
+     예전엔 유형과 심각도가 둘 다 색을 가져서 서로 경쟁했다. 색은 심각도만 갖는다. */
+  .type-chip {
+    font-family: 'Plex Mono', 'Plex KR', ui-monospace, monospace;
+    font-size: 0.6875rem;
+    color: var(--ink-500);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 0 0.375rem;
+    white-space: nowrap;
+  }
+
+  /* ── 주기율표 셀 ── */
   .ptab-cell {
     position: relative;
     display: flex;
@@ -528,56 +666,80 @@
     justify-content: center;
     width: 100%;
     aspect-ratio: 1 / 1;
-    border-radius: 0.3rem;
+    border-radius: 2px;
     border: 1px solid var(--ptab-cell-border);
     line-height: 1;
     cursor: pointer;
-    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
+    transition: filter 0.08s ease;
   }
   .ptab-cell:hover:not(:disabled) {
-    transform: translateY(-1px);
-    filter: brightness(1.06);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    filter: brightness(1.08);
   }
   .ptab-cell .ptab-z {
     position: absolute;
     top: 2px;
     left: 4px;
+    font-family: 'Plex Mono', ui-monospace, monospace;
     font-size: 0.62rem;
     font-weight: 600;
     opacity: 0.75;
   }
-  .ptab-cell .ptab-sym { font-size: 1.05rem; font-weight: 800; }
+  .ptab-cell .ptab-sym { font-size: 1.05rem; font-weight: 700; }
   /* Disabled = non-measurable precursor (not a valid analyte) */
   .ptab-cell:disabled { opacity: 0.32; cursor: not-allowed; filter: grayscale(0.4); }
-  /* Selected — unmistakable: thick ring + glow + lift, plus a check badge */
+  /* 선택 — 주기율표 셀은 이미 색이 있으므로, 선택은 argon 링으로 표시한다.
+     들어올리거나 확대하지 않는다 (셀이 흔들리면 표가 읽히지 않는다). */
   .ptab-cell.selected {
-    outline: 3px solid var(--accent-strong);
-    outline-offset: -2px;
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55), 0 4px 10px rgba(0, 0, 0, 0.28);
-    transform: translateY(-1px) scale(1.07);
+    outline: 2px solid var(--argon);
+    outline-offset: 1px;
     z-index: 2;
   }
-  .ptab-cell.selected .ptab-sym { font-weight: 900; }
+  .ptab-cell.selected .ptab-sym { font-weight: 800; }
   .ptab-check {
     position: absolute;
-    top: -6px;
-    right: -6px;
-    width: 1.05rem;
-    height: 1.05rem;
+    top: -5px;
+    right: -5px;
+    width: 1rem;
+    height: 1rem;
     border-radius: 9999px;
-    background: var(--accent-strong);
-    color: #052e3f;
+    background: var(--argon);
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
-    font-weight: 900;
+    font-size: 0.65rem;
+    font-weight: 700;
     line-height: 1;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     pointer-events: none;
   }
 
+  /* ── 스파인 등장 ──
+     이 앱의 유일한 연출된 모션. 계산이 끝나고 측정이 확정되는 순간,
+     축이 좌→우로 그어지고 존재비 막대가 올라온다. 그 외 모든 곳은 즉시다.
+     (prefers-reduced-motion은 위 @layer base에서 전역으로 무력화한다.) */
+  @keyframes spine-axis-draw {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+  @keyframes spine-bar-rise {
+    from { transform: scaleY(0); opacity: 0; }
+    to   { transform: scaleY(1); opacity: 1; }
+  }
+  .spine-axis-anim {
+    transform-origin: left center;
+    animation: spine-axis-draw 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  /* 막대/마크는 위치용 translateX(-50%)를 부모가 들고 있다.
+     여기서 transform을 쓰면 그 위치 지정을 덮어쓰므로, 애니메이션은 항상
+     안쪽 자식(.spine-grow)에 건다. 부모=위치, 자식=모션. */
+  .spine-grow-up {
+    transform-origin: bottom center;
+    animation: spine-bar-rise 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .spine-grow-down {
+    transform-origin: top center;
+    animation: spine-bar-rise 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
 }
 
 /* Periodic-table category colors — defined OUTSIDE @layer on purpose.

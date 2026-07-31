@@ -47,7 +47,7 @@ export function SavedAnalysisPanel({
   }
 
   return (
-    <section className="glass-card p-5 flex flex-col gap-3">
+    <section className="panel p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col leading-tight">
           <h2 className="text-app-strong text-sm font-semibold">저장된 분석</h2>
@@ -58,7 +58,7 @@ export function SavedAnalysisPanel({
         {!showForm && (
           <button
             type="button"
-            className="glass-btn-primary px-3 py-1.5 text-xs font-medium whitespace-nowrap"
+            className="btn-primary px-3 py-1.5 text-xs font-medium whitespace-nowrap"
             onClick={beginSave}
             disabled={!canSave}
             style={!canSave ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
@@ -73,7 +73,7 @@ export function SavedAnalysisPanel({
         <div className="flex flex-col gap-2 border-t border-app pt-3">
           <input
             type="text"
-            className="glass-input px-3 py-2 w-full text-sm"
+            className="field px-3 py-2 w-full text-sm"
             placeholder="분석 이름"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -87,7 +87,7 @@ export function SavedAnalysisPanel({
           <div className="flex gap-2 justify-end">
             <button
               type="button"
-              className="glass-btn-primary px-4 py-1.5 text-xs"
+              className="btn-primary px-4 py-1.5 text-xs"
               onClick={confirmSave}
               disabled={!name.trim()}
               style={!name.trim() ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
@@ -96,7 +96,7 @@ export function SavedAnalysisPanel({
             </button>
             <button
               type="button"
-              className="glass-btn px-4 py-1.5 text-xs"
+              className="btn px-4 py-1.5 text-xs"
               onClick={() => setShowForm(false)}
             >
               취소
@@ -120,14 +120,14 @@ export function SavedAnalysisPanel({
               <div className="ml-auto flex gap-1 flex-shrink-0">
                 <button
                   type="button"
-                  className="glass-btn px-3 py-1 text-xs"
+                  className="btn px-3 py-1 text-xs"
                   onClick={() => onRestore(a)}
                 >
                   열기
                 </button>
                 <button
                   type="button"
-                  className="glass-btn px-2 py-1 text-xs"
+                  className="btn px-2 py-1 text-xs"
                   onClick={() => onDelete(a.id)}
                   aria-label={`삭제: ${a.name}`}
                   title="삭제"

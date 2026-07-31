@@ -57,7 +57,7 @@ export function PresetManager({ presets, onSave, onDelete, onClose }: Props) {
         <h2 className="text-app-strong text-base font-semibold">보증 원소 프리셋 관리</h2>
         <button
           type="button"
-          className="glass-btn px-3 py-1 text-sm"
+          className="btn px-3 py-1 text-sm"
           onClick={onClose}
           aria-label="닫기"
         >
@@ -71,7 +71,7 @@ export function PresetManager({ presets, onSave, onDelete, onClose }: Props) {
           <label className="text-app text-xs font-medium px-1">프리셋 이름</label>
           <input
             type="text"
-            className="glass-input px-4 py-2.5 w-full"
+            className="field px-4 py-2.5 w-full"
             placeholder="예: 보증 금속"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -89,7 +89,7 @@ export function PresetManager({ presets, onSave, onDelete, onClose }: Props) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="glass-btn-primary px-5 py-2 text-sm font-medium"
+            className="btn-primary px-5 py-2 text-sm font-medium"
             onClick={handleSave}
             disabled={!canSave}
             style={!canSave ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
@@ -99,7 +99,7 @@ export function PresetManager({ presets, onSave, onDelete, onClose }: Props) {
           {editingId && (
             <button
               type="button"
-              className="glass-btn px-4 py-2 text-sm"
+              className="btn px-4 py-2 text-sm"
               onClick={resetForm}
             >
               새로 만들기
@@ -126,14 +126,14 @@ export function PresetManager({ presets, onSave, onDelete, onClose }: Props) {
               <div className="ml-auto flex gap-1 flex-shrink-0">
                 <button
                   type="button"
-                  className="glass-btn px-3 py-1 text-xs"
+                  className="btn px-3 py-1 text-xs"
                   onClick={() => beginEdit(p)}
                 >
                   편집
                 </button>
                 <button
                   type="button"
-                  className="glass-btn px-3 py-1 text-xs"
+                  className="btn px-3 py-1 text-xs"
                   onClick={() => handleDelete(p.id)}
                   aria-label={`프리셋 삭제: ${p.name}`}
                 >

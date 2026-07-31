@@ -670,7 +670,7 @@ export default function App() {
                     </div>
                     <button
                       type="button"
-                      className="glass-btn px-3 py-1 text-sm"
+                      className="btn px-3 py-1 text-sm"
                       onClick={() => setIsCongenerPickerOpen(false)}
                       aria-label="닫기"
                     >
@@ -705,7 +705,7 @@ export default function App() {
                     </div>
                     <button
                       type="button"
-                      className="glass-btn px-3 py-1 text-sm"
+                      className="btn px-3 py-1 text-sm"
                       onClick={() => setIsElementInputOpen(false)}
                       aria-label="닫기"
                     >
@@ -727,11 +727,11 @@ export default function App() {
                         {[...manualElements].map((sym) => {
                           const n = manualCounts[sym] ?? 1
                           return (
-                            <div key={sym} className="flex items-center gap-1.5 glass-card px-2 py-1">
-                              <span className="font-mono text-sm text-accent-strong font-semibold w-8 text-center">{sym}</span>
+                            <div key={sym} className="flex items-center gap-1.5 panel px-2 py-1">
+                              <span className="font-mono text-sm text-app-strong font-semibold w-8 text-center">{sym}</span>
                               <button
                                 type="button"
-                                className="glass-btn px-2 py-0.5 text-sm leading-none"
+                                className="btn px-2 py-0.5 text-sm leading-none"
                                 onClick={() => handleManualCount(sym, n - 1)}
                                 disabled={n <= 1}
                                 aria-label={`${sym} 개수 감소`}
@@ -747,12 +747,12 @@ export default function App() {
                                   const v = parseInt(e.target.value, 10)
                                   if (!Number.isNaN(v)) handleManualCount(sym, v)
                                 }}
-                                className="glass-input px-1 py-0.5 w-12 text-sm text-center font-mono"
+                                className="field px-1 py-0.5 w-12 text-sm text-center font-mono"
                                 aria-label={`${sym} 개수`}
                               />
                               <button
                                 type="button"
-                                className="glass-btn px-2 py-0.5 text-sm leading-none"
+                                className="btn px-2 py-0.5 text-sm leading-none"
                                 onClick={() => handleManualCount(sym, n + 1)}
                                 aria-label={`${sym} 개수 증가`}
                               >
@@ -775,7 +775,7 @@ export default function App() {
                   <div className="flex justify-end gap-2 border-t border-app pt-3">
                     <button
                       type="button"
-                      className="glass-btn-primary px-5 py-2 text-sm font-medium"
+                      className="btn-primary px-5 py-2 text-sm font-medium"
                       onClick={handleConfirmManualElements}
                       disabled={!manualPreview.parse.ok}
                       style={!manualPreview.parse.ok ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}

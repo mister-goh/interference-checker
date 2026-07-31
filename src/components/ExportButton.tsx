@@ -10,7 +10,7 @@ export function ExportButton({ disabled, onExportCsv, onExportExcel }: Props) {
     <div className="flex items-center gap-2">
       <span className="text-app-muted text-xs hidden sm:inline">내보내기:</span>
       <button
-        className="glass-btn px-4 py-2 text-xs"
+        className="btn px-4 py-2 text-xs"
         onClick={onExportCsv}
         disabled={disabled}
         style={disabled ? { opacity: 0.35, cursor: 'not-allowed' } : undefined}
@@ -19,7 +19,7 @@ export function ExportButton({ disabled, onExportCsv, onExportExcel }: Props) {
         CSV
       </button>
       <button
-        className="glass-btn px-4 py-2 text-xs"
+        className="btn px-4 py-2 text-xs"
         onClick={onExportExcel}
         disabled={disabled}
         style={disabled ? { opacity: 0.35, cursor: 'not-allowed' } : undefined}

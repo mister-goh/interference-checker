@@ -9,7 +9,13 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 export default defineConfig(({ mode }) => ({
   plugins: mode === 'offline' ? [react(), viteSingleFile()] : [react()],
   base: './',
-  build: mode === 'offline' ? { outDir: 'dist-offline' } : {},
+  // offline: 폰트(woff2, 최대 ~36KB)까지 base64로 인라인해야 단일 HTML이 완성된다.
+  //          별도 파일로 남으면 file://에서 폰트를 못 읽는다.
+  // 일반 빌드: 기본값(4KB) 유지 — 폰트는 별도 파일이어야 캐시된다.
+  build:
+    mode === 'offline'
+      ? { outDir: 'dist-offline', assetsInlineLimit: 64 * 1024 }
+      : {},
   server: {
     host: true,        // WSL/Windows 브라우저·포트포워딩에서도 접근
     port: 5173,

@@ -97,7 +97,7 @@ export function ElementPicker({ selected, onToggle, onClear, onConfirm, allowAll
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="glass-btn px-3 py-1 text-xs"
+            className="btn px-3 py-1 text-xs"
             onClick={() => setClearConfirmVisible(true)}
             disabled={selected.size === 0}
             style={selected.size === 0 ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
@@ -107,7 +107,7 @@ export function ElementPicker({ selected, onToggle, onClear, onConfirm, allowAll
           {onConfirm && (
             <button
               type="button"
-              className="glass-btn-primary px-4 py-1 text-xs font-medium"
+              className="btn-primary px-4 py-1 text-xs font-medium"
               onClick={onConfirm}
             >
               확인
@@ -122,14 +122,14 @@ export function ElementPicker({ selected, onToggle, onClear, onConfirm, allowAll
           <div className="flex gap-2">
             <button
               type="button"
-              className="glass-btn px-3 py-1 text-xs"
+              className="btn px-3 py-1 text-xs"
               onClick={() => setClearConfirmVisible(false)}
             >
               취소
             </button>
             <button
               type="button"
-              className="glass-btn px-3 py-1 text-xs text-red-400"
+              className="btn px-3 py-1 text-xs text-red-400"
               onClick={() => { onClear(); setClearConfirmVisible(false) }}
             >
               전체 해제

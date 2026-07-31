@@ -32,20 +32,19 @@ export function Modal({ onClose, ariaLabel, widthClass = 'max-w-3xl', children }
     }
   }, [onClose])
 
+  // 스크림: 예전엔 slate-950(rgba(2,6,23,…)) + blur(4px)였다. 파란 스크림은 중성
+  // 섀시와 어긋났고, blur는 이 언어에서 유일하게 남아 있던 글래스모피즘이었다.
+  // 모달은 명도와 그림자로 떠 있지, 흐림으로 뜨지 않는다.
   return (
     <div
       className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto"
-      style={{
-        background: 'rgba(2, 6, 23, 0.55)',
-        backdropFilter: 'blur(4px)',
-        WebkitBackdropFilter: 'blur(4px)',
-      }}
+      style={{ background: 'var(--scrim)' }}
       onClick={onClose}
       role="presentation"
     >
       <div
         ref={cardRef}
-        className={`surface-panel w-full ${widthClass} my-auto max-h-[90vh] overflow-y-auto outline-none`}
+        className={`panel-raised w-full ${widthClass} my-auto max-h-[90vh] overflow-y-auto outline-none`}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}

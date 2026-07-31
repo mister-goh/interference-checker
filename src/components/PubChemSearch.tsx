@@ -295,7 +295,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
             <input
               ref={inputRef}
               type="text"
-              className="glass-input px-4 py-2.5 flex-1 min-w-0"
+              className="field px-4 py-2.5 flex-1 min-w-0"
               placeholder="예: hafnium tetrachloride, HfCl4, CuSO4·5H2O, 7440-23-5"
               value={query}
               role="combobox"
@@ -341,7 +341,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
             />
             <button
               type="button"
-              className="glass-btn-primary px-4 py-2.5 text-sm font-medium whitespace-nowrap"
+              className="btn-primary px-4 py-2.5 text-sm font-medium whitespace-nowrap"
               onClick={() => query.trim() && handleSubmitName(query.trim())}
               disabled={!query.trim()}
               style={!query.trim() ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
@@ -372,7 +372,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
           ref={dropdownRef}
           id="pubchem-suggestions"
           role="listbox"
-          className="surface-panel overflow-hidden max-h-72 overflow-y-auto"
+          className="panel-raised overflow-hidden max-h-72 overflow-y-auto"
           style={{
             position: 'fixed',
             top: rect.bottom + 4,
@@ -430,7 +430,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
                 key={`${s.source}-${s.label}`}
                 type="button"
                 onClick={() => chooseSuggestion(s)}
-                className="glass-btn px-2.5 py-1 text-xs inline-flex items-center gap-1.5"
+                className="btn px-2.5 py-1 text-xs inline-flex items-center gap-1.5"
                 title={s.label}
               >
                 <span className="truncate max-w-[16rem]">{s.label}</span>
@@ -457,7 +457,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
               className="w-full text-left px-3 py-2 rounded-lg hover:surface-accent transition-colors flex items-baseline justify-between gap-2"
             >
               <span className="flex flex-col leading-tight min-w-0">
-                <span className="font-mono font-semibold text-accent-strong text-sm">{c.molecularFormula}</span>
+                <span className="font-mono font-semibold text-app-strong text-sm">{c.molecularFormula}</span>
                 <span className="text-app text-xs truncate">{c.title}</span>
               </span>
               <span className="text-app-faint text-xs whitespace-nowrap">
@@ -476,7 +476,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
             <div className="flex items-start justify-between gap-2 flex-wrap">
               <div className="flex flex-col gap-0.5">
                 <span className="text-app-muted text-xs">분자식</span>
-                <span className="font-mono font-bold text-accent-strong text-base">{resolved.molecularFormula}</span>
+                <span className="font-mono font-bold text-app-strong text-base">{resolved.molecularFormula}</span>
               </div>
               <div className="flex flex-col gap-0.5 text-right min-w-0">
                 <span className="text-app-muted text-xs flex items-center gap-1 justify-end">
@@ -504,7 +504,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
             )}
             <div className="flex items-center gap-2 flex-wrap">
               {resolved.cid > 0 && (
-                <span className="text-app-faintest text-xs">PubChem CID: {resolved.cid}</span>
+                <span className="text-app-faint text-xs">PubChem CID: {resolved.cid}</span>
               )}
               {nistUrl && (
                 <a
@@ -526,7 +526,7 @@ export function PubChemSearch({ onSelect, onRequestManualElements }: Props) {
         type="button"
         onClick={handleApply}
         disabled={!resolved}
-        className="glass-btn-primary w-full py-2 text-sm font-medium"
+        className="btn-primary w-full py-2 text-sm font-medium"
         style={!resolved ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
       >
         이 화합물로 설정

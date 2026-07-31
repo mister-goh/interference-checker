@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Recommendation, Interference, Severity } from '../types'
 import { explainRecommendation } from '../engine/recommend'
 import { StatusBadge } from './StatusBadge'
+import { MassSpine } from './MassSpine'
 
 interface Props {
   recommendation: Recommendation | null
@@ -15,10 +16,14 @@ function SeverityPill({ severity }: { severity: Severity }) {
   return <span className={cls}>{label}</span>
 }
 
+/**
+ * 간섭 유형은 명목형이다 — 동질량/다원자/이중하전 사이에 순서가 없다.
+ * 순서가 없는 분류에 색을 주면 심각도(순서형)의 색과 경쟁해서 둘 다 안 읽힌다.
+ * 색은 심각도만 갖고, 유형은 중립 칩으로 둔다.
+ */
 function InterferenceTypeLabel({ type }: { type: Interference['type'] }) {
-  if (type === 'isobaric') return <span className="text-violet-themed">동질량</span>
-  if (type === 'polyatomic') return <span className="text-warn">다원자</span>
-  return <span className="text-pink-themed">이중하전</span>
+  const label = type === 'isobaric' ? '동질량' : type === 'polyatomic' ? '다원자' : '이중하전'
+  return <span className="type-chip">{label}</span>
 }
 
 export function DetailPanel({ recommendation, onClose }: Props) {
@@ -47,7 +52,7 @@ export function DetailPanel({ recommendation, onClose }: Props) {
           </div>
         </div>
         <button
-          className="glass-btn px-3 py-1.5 text-xs text-app shrink-0"
+          className="btn px-3 py-1.5 text-xs text-app shrink-0"
           onClick={onClose}
           aria-label="상세 팝업 닫기"
         >
@@ -55,10 +60,19 @@ export function DetailPanel({ recommendation, onClose }: Props) {
         </button>
       </div>
 
-      {/* Recommendation reason */}
-      <div className="surface-subtle rounded-xl px-4 py-3 flex items-start gap-2.5">
-        <span aria-hidden="true">💡</span>
-        <p className="text-app text-sm leading-relaxed">{explainRecommendation(recommendation)}</p>
+      {/* 질량축 스파인 — 추천 이유를 그림으로. 아래 문장이 말하는 걸 여기서 보여준다.
+          막대를 누르면 그 질량이 선택된다 (동위원소 목록과 같은 상태를 공유). */}
+      <div className="flex flex-col gap-2">
+        <MassSpine
+          recommendation={recommendation}
+          variant="full"
+          selectedMass={activeMass}
+          onSelectMass={setSelectedMass}
+          animate
+        />
+        <p className="text-app text-sm leading-relaxed border-t pt-3 border-app">
+          {explainRecommendation(recommendation)}
+        </p>
       </div>
 
       {/* Isotope list */}
@@ -91,7 +105,7 @@ export function DetailPanel({ recommendation, onClose }: Props) {
                   <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--border-app)' }}>
                     <div
                       className="h-1 rounded-full"
-                      style={{ width: `${Math.min(iso.abundance, 100)}%`, background: 'var(--accent-strong)', opacity: 0.55 }}
+                      style={{ width: `${Math.min(iso.abundance, 100)}%`, background: 'var(--spine-bar)' }}
                     />
                   </div>
                 </div>
@@ -120,7 +134,7 @@ export function DetailPanel({ recommendation, onClose }: Props) {
           <div className="flex flex-col gap-1.5">
             {activeIso.interferences.map((ifc, idx) => (
               <div key={idx} className="surface-subtle rounded-lg px-3 py-2 flex items-center gap-3 flex-wrap text-xs">
-                <span className="font-mono text-accent-strong">{ifc.composition}</span>
+                <span className="font-mono text-app-strong font-semibold">{ifc.composition}</span>
                 <InterferenceTypeLabel type={ifc.type} />
                 <SeverityPill severity={ifc.severity} />
                 <span className="text-app-muted ml-auto">전구체 {ifc.precursorElements.join('·')}</span>

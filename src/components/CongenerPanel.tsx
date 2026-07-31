@@ -38,7 +38,7 @@ function PctInput({
           const v = parseFloat(e.target.value)
           if (!Number.isNaN(v)) onPctChange(symbol, Math.min(100, Math.max(0, v)))
         }}
-        className="glass-input px-2 py-1 w-20 text-sm text-right font-mono"
+        className="field px-2 py-1 w-20 text-sm text-right font-mono"
         aria-label={`${symbol} 불순물 농도 (%)`}
       />
       <span className="text-app-muted text-xs">%</span>
@@ -67,7 +67,7 @@ export function CongenerPanel({
   const oreAssociations = active.filter((c) => c.source === 'ore')
 
   return (
-    <section className="glass-card p-5 flex flex-col gap-3">
+    <section className="panel p-5 flex flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-col leading-tight">
           <h2 className="text-app-strong text-sm font-semibold">동족 불순물 반영</h2>
@@ -102,7 +102,7 @@ export function CongenerPanel({
                 <div key={c.symbol} className="flex items-center gap-2 text-sm">
                   <span className="font-mono text-app">
                     {c.host} <span className="text-app-faint">→</span>{' '}
-                    <span className="text-accent-strong font-semibold">{c.symbol}</span>
+                    <span className="text-app-strong font-semibold">{c.symbol}</span>
                   </span>
                   <div className="ml-auto">
                     <PctInput symbol={c.symbol} pct={c.pct} onPctChange={onPctChange} />
@@ -122,7 +122,7 @@ export function CongenerPanel({
             ) : (
               customCongeners.map((c) => (
                 <div key={c.symbol} className="flex items-center gap-2 text-sm">
-                  <span className="font-mono text-accent-strong font-semibold">{c.symbol}</span>
+                  <span className="font-mono text-app-strong font-semibold">{c.symbol}</span>
                   <div className="ml-auto flex items-center gap-2">
                     <PctInput symbol={c.symbol} pct={c.pct} onPctChange={onPctChange} />
                     <button
@@ -141,13 +141,13 @@ export function CongenerPanel({
             <button
               type="button"
               onClick={onOpenPicker}
-              className="glass-btn px-3 py-1.5 text-xs self-start"
+              className="btn px-3 py-1.5 text-xs self-start"
             >
               주기율표에서 원소 추가
             </button>
           </div>
 
-          <p className="text-app-faintest text-xs">
+          <p className="text-app-faint text-xs">
             기본값은 보수적 추정치입니다. 시약 CoA 값으로 조정하세요. 정량 예측이 아닌 가능성
             경보입니다.
           </p>
@@ -186,7 +186,7 @@ export function CongenerPanel({
               <div key={c.symbol} className="flex items-center gap-2 text-sm">
                 <span className="font-mono text-app">
                   {c.host} <span className="text-app-faint">→</span>{' '}
-                  <span className="text-accent-strong font-semibold">{c.symbol}</span>
+                  <span className="text-app-strong font-semibold">{c.symbol}</span>
                 </span>
                 <div className="ml-auto">
                   <PctInput symbol={c.symbol} pct={c.pct} onPctChange={onPctChange} />

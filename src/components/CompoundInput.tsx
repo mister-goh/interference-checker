@@ -64,7 +64,7 @@ export function CompoundInput({
   const hasFormula = formula.trim() !== ''
 
   return (
-    <section className="glass-card p-5 flex flex-col gap-4">
+    <section className="panel p-5 flex flex-col gap-4">
       {/* 1. PubChem search */}
       <PubChemSearch
         key={resetKey}
@@ -96,7 +96,7 @@ export function CompoundInput({
             <label className="text-app text-xs font-medium px-1">물질명</label>
             <input
               type="text"
-              className="glass-input px-4 py-2.5 w-full"
+              className="field px-4 py-2.5 w-full"
               placeholder="예: HfCl4, 3DMAS"
               value={compoundName}
               onChange={(e) => onNameChange(e.target.value)}
@@ -109,7 +109,7 @@ export function CompoundInput({
           {/* Action buttons */}
           <div className="flex gap-2">
             <button
-              className="glass-btn-primary flex-1 px-5 py-2.5 text-sm font-medium"
+              className="btn-primary flex-1 px-5 py-2.5 text-sm font-medium"
               onClick={onSearch}
               disabled={!parsePreview?.ok}
               style={!parsePreview?.ok ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
@@ -118,7 +118,7 @@ export function CompoundInput({
               계산
             </button>
             <button
-              className="glass-btn px-4 py-2.5 text-sm"
+              className="btn px-4 py-2.5 text-sm"
               onClick={handleReset}
               title="검색·입력 초기화"
               aria-label="초기화"
@@ -126,7 +126,7 @@ export function CompoundInput({
               초기화
             </button>
             <button
-              className="glass-btn px-3 py-2.5 text-sm"
+              className="btn px-3 py-2.5 text-sm"
               onClick={() => setShowSaveForm((v) => !v)}
               disabled={!parsePreview?.ok}
               style={!parsePreview?.ok ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
@@ -143,12 +143,12 @@ export function CompoundInput({
       {hasFormula && showSaveForm && parsePreview?.ok && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 pt-1 border-t border-app">
           <span className="text-app text-xs whitespace-nowrap">즐겨찾기 저장:</span>
-          <span className="text-accent-strong text-sm font-mono">
+          <span className="text-app-strong text-sm font-mono">
             {compoundName || formula} ({formula})
           </span>
           <div className="flex gap-2 ml-auto">
             <button
-              className="glass-btn-primary px-4 py-1.5 text-xs"
+              className="btn-primary px-4 py-1.5 text-xs"
               onClick={() => {
                 onFavoriteSave()
                 setShowSaveForm(false)
@@ -157,7 +157,7 @@ export function CompoundInput({
               저장
             </button>
             <button
-              className="glass-btn px-4 py-1.5 text-xs"
+              className="btn px-4 py-1.5 text-xs"
               onClick={() => setShowSaveForm(false)}
             >
               취소

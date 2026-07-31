@@ -2,11 +2,7 @@
 export function DisclaimerBar() {
   return (
     <div
-      className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs text-center text-app-muted"
-      style={{
-        background: 'var(--glass-bg)',
-        border: '1px solid var(--border-app)',
-      }}
+      className="panel flex items-center justify-center gap-2 px-4 py-2 text-xs text-center text-app-muted"
       role="note"
       aria-label="면책 문구"
     >

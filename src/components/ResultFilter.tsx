@@ -29,7 +29,7 @@ export function ResultFilter({
   const allActive = active.size === STATUS_ORDER.length
 
   return (
-    <div className="glass-card px-4 py-3 flex flex-wrap items-center gap-2">
+    <div className="panel px-4 py-3 flex flex-wrap items-center gap-2">
       <span className="text-app-muted text-xs mr-1">판정 필터</span>
 
       {STATUS_ORDER.map((status) => {

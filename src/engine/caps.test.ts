@@ -5,14 +5,21 @@
  * .omc/plans/icpms-mode-selection-plan.md §Acceptance Criteria.
  *
  * Test cases:
- *   (a) DRC OFF + HfCl4 → As-75 not-analyzable
+ *   (a) DRC OFF + HfCl4 → As-75 는 mode-required 를 유지하고 modeAvailable=false
  *       (single isotope, alternativeMasses=[], no escape)
  *   (b) KED OFF / DRC ON + low/mid polyatomic → mode-required(DRC), no KED(He)
- *   (c) KED ON / DRC OFF + M²⁺ → not-analyzable
- *   (d) Mixed (polyatomic + M²⁺) on same mass:
- *         DRC ON  → mode-required
- *         DRC OFF → not-analyzable  (residual-set judgement)
+ *   (c) KED ON / DRC OFF + M²⁺ → mode-required 유지 (계속 DRC 를 지목)
+ *   (d) Mixed (polyatomic + M²⁺) on same mass → caps 와 무관하게 mode-required
  *   (e) Caps demotion causes best mass switch to clean alternative
+ *
+ * 판정(status)은 "어떤 모드가 필요한가"만 말한다. 그 모드를 지금 기기가 보유했는지로
+ * 판정이 바뀌지 않으며, 보유 여부는 Recommendation.modeAvailable 이 나른다.
+ *
+ * (c)·(d) 는 반드시 동위원소 레벨(Recommendation.isotopes)에서 확인한다.
+ * recommend() 는 간섭이 적은 질량을 추천하므로 M²⁺ 를 가진 질량은 추천 질량으로
+ * 남지 않는다 (Ga+Ba 에서 Ga 의 추천 질량은 69 가 아니라 71). rec 레벨에서만 찾으면
+ * 대상이 0건이라 단언이 한 번도 실행되지 않은 채 통과한다 — 실제로 그런 상태였다.
+ * 그래서 아래 (c)·(d) 는 대상 개수부터 단언한다.
  *
  * Baseline regression: default caps {KED:true,DRC:true} preserves
  * all original statuses EXCEPT low/medium M²⁺ rows which are
@@ -42,7 +49,7 @@
  * which key on Ba/Ce/Pb-bearing compounds; they are verified to still pass.
  *
  * The Ce→Ga-69 correction is the only real behavioral delta under default caps.
- * It is verified by test (c) above (KED ON/DRC OFF + M²⁺ → not-analyzable)
+ * It is verified by test (c) above (KED ON/DRC OFF + M²⁺ → mode-required 유지)
  * and by the mode-required assertions in the baseline section below.
  */
 
@@ -148,81 +155,81 @@ describe('(b) KED OFF / DRC ON: low/mid polyatomic → mode-required, no KED(He)
       if (rec.status === 'avoidable') {
         const noKedRec = recsNoKed.find(r => r.elementSymbol === rec.elementSymbol);
         expect(noKedRec).toBeDefined();
-        // With KED OFF, avoidable should escalate to mode-required (DRC) or not-analyzable
+        // With KED OFF, avoidable should escalate to mode-required (DRC)
         expect(noKedRec!.status).not.toBe('avoidable');
         expect(noKedRec!.recommendedMode).not.toBe('KED(He)');
       }
     }
   });
 
-  it('with all caps OFF, an avoidable mass under default caps → not-analyzable', () => {
-    // Need a compound with avoidable-status mass at default caps.
-    // Use a compound that puts low/medium polyatomics (no high, no isobaric).
-    // Ti-49 in HNO3 has medium polyatomic interference. Let's use Ti.
+  it('with all caps OFF: 판정·추천 모드는 그대로, modeAvailable 만 false 가 된다', () => {
+    // Ti-48 은 HNO3 에서 DRC 가 필요하다. 기기에서 KED·DRC 를 전부 꺼도
+    // "그 가스가 필요하다"는 사실 자체는 변하지 않는다 — 4단계 통합의 핵심 주장이다.
+    // 판정을 Standard 로 뭉개면 무엇을 켜야 하는지 알 수 없게 된다.
     const comp = { Ti: 1 };
-    const recsDefault = recommend(comp, HNO3_MATRIX, CAPS_DEFAULT);
-    const recsNone    = recommend(comp, HNO3_MATRIX, CAPS_NONE);
-
-    const tiDefault = recsDefault.find(r => r.elementSymbol === 'Ti');
-    const tiNone    = recsNone.find(r => r.elementSymbol === 'Ti');
+    const tiDefault = recommend(comp, HNO3_MATRIX, CAPS_DEFAULT).find(r => r.elementSymbol === 'Ti');
+    const tiNone    = recommend(comp, HNO3_MATRIX, CAPS_NONE).find(r => r.elementSymbol === 'Ti');
 
     expect(tiDefault).toBeDefined();
     expect(tiNone).toBeDefined();
 
-    // If Ti was avoidable under default caps, check escalation under no caps
-    if (tiDefault!.status === 'avoidable') {
-      expect(tiNone!.status).toBe('not-analyzable');
-      expect(tiNone!.recommendedMode).toBe('Standard');
-    }
-    // If Ti was already clean or mode-required, just verify no KED(He) returned
+    expect(tiDefault!.status).toBe('mode-required');
+    expect(tiDefault!.recommendedMode).toMatch(/^DRC\(/);
+    expect(tiDefault!.modeAvailable).toBe(true);
+
+    // caps 를 모두 꺼도 판정과 추천 모드는 동일하다.
+    expect(tiNone!.status).toBe(tiDefault!.status);
+    expect(tiNone!.recommendedMode).toBe(tiDefault!.recommendedMode);
+    // 달라지는 것은 보유 여부뿐이다.
+    expect(tiNone!.modeAvailable).toBe(false);
+    // 보유하지 않은 KED 를 가리키지도 않는다.
     expect(tiNone!.recommendedMode).not.toBe('KED(He)');
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// (c) KED ON / DRC OFF + M²⁺ → not-analyzable
+// (c) KED ON / DRC OFF + M²⁺ → mode-required 유지
 //     Ba²⁺ (138Ba²⁺) at m/z 69 is a well-known doubly-charged interference.
-//     Use a compound with Ba. With KED ON / DRC OFF, the M²⁺ cannot be removed
-//     (KED physically cannot reject doubly-charged ions) → not-analyzable.
+//     KED 는 이중하전을 물리적으로 제거하지 못하므로 DRC 가 필요하다. DRC 를 꺼도
+//     "DRC 가 필요하다"는 사실은 그대로여서 판정은 mode-required 로 남고,
+//     지금 못 쓴다는 것은 modeAvailable 이 알린다.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('(c) KED ON / DRC OFF + M²⁺ only → not-analyzable', () => {
-  // We need an element whose recommended mass has ONLY doubly-charged interference.
-  // Let's find an element where the relevant interference at its recommended mass
-  // is purely doubly-charged. Use a compound with Ba.
-  // Ga-69: if Ba is in the matrix, 138Ba2+ appears at m/z 69, alongside
-  // any polyatomic at 69. In plain HNO3 (no Cl, no C), m/z 69 polyatomics
-  // are minimal.
-  // We verify via: KED ON / DRC OFF → not-analyzable for Ga at m/z 69.
+describe('(c) KED ON / DRC OFF + M²⁺ → mode-required 유지', () => {
+  const comp = { Ga: 1, Ba: 1 };
 
-  it('Ga-69: with Ba in compound (138Ba2+ at m/z 69) + DRC OFF → status escalates from mode-required', () => {
-    const comp = { Ga: 1, Ba: 1 };
+  // 추천 질량만 보면 이 경로를 놓친다 — 엔진은 M²⁺ 가 없는 Ga-71 을 고르므로
+  // 69 는 추천 질량으로 남지 않는다. 반드시 동위원소 레벨로 내려가야 한다.
+  it('Ga-69 동위원소: DRC 를 꺼도 mode-required 이고 DRC 가스를 계속 지목한다', () => {
+    for (const caps of [CAPS_DEFAULT, CAPS_NO_DRC]) {
+      const ga = recommend(comp, HNO3_MATRIX, caps).find(r => r.elementSymbol === 'Ga');
+      expect(ga).toBeDefined();
 
-    const recsDefault = recommend(comp, HNO3_MATRIX, CAPS_DEFAULT);
-    const recsNoDrc   = recommend(comp, HNO3_MATRIX, CAPS_NO_DRC);
+      const iso69 = ga!.isotopes.find(i => i.massNumber === 69);
+      expect(iso69).toBeDefined();
+      // 전제 확인 — 이 질량에 실제로 M²⁺ 가 있어야 아래 단언이 의미를 갖는다.
+      expect(iso69!.interferences.some(i => i.type === 'doubly-charged')).toBe(true);
 
-    const gaDefault = recsDefault.find(r => r.elementSymbol === 'Ga');
-    const gaNoDrc   = recsNoDrc.find(r => r.elementSymbol === 'Ga');
-
-    expect(gaDefault).toBeDefined();
-    expect(gaNoDrc).toBeDefined();
-
-    // With default caps, M²⁺ → mode-required (DRC ON removes it).
-    // With DRC OFF, KED cannot remove M²⁺ → not-analyzable or stays difficult if isobaric.
-    if (gaDefault!.status === 'mode-required') {
-      expect(gaNoDrc!.status).toBe('not-analyzable');
-      expect(gaNoDrc!.recommendedMode).toBe('Standard');
+      expect(iso69!.status).toBe('mode-required');
+      expect(iso69!.recommendedMode).toMatch(/^DRC\(/);
     }
   });
 
-  it('KED(He) is never returned when DRC OFF and interference is doubly-charged', () => {
-    const comp = { Ga: 1, Ba: 1 };
-    const recs = recommend(comp, HNO3_MATRIX, CAPS_NO_DRC);
-    for (const rec of recs) {
-      // If a mass has doubly-charged and DRC is OFF, mode must NOT be KED(He)
-      const hasDoublyCharged = rec.interferences.some(i => i.type === 'doubly-charged');
-      if (hasDoublyCharged && rec.status !== 'difficult') {
-        expect(rec.recommendedMode).not.toBe('KED(He)');
+  it('DRC OFF: Ga 의 추천 질량은 69 를 피해 간다', () => {
+    const ga = recommend(comp, HNO3_MATRIX, CAPS_NO_DRC).find(r => r.elementSymbol === 'Ga');
+    expect(ga!.recommendedMass).not.toBe(69);
+  });
+
+  it('KED(He) is never returned for a mass carrying doubly-charged interference', () => {
+    const isos = recommend(comp, HNO3_MATRIX, CAPS_NO_DRC)
+      .flatMap(r => r.isotopes)
+      .filter(i => i.interferences.some(f => f.type === 'doubly-charged'));
+    // 대상이 0건이면 아래 루프는 아무것도 검증하지 않는다.
+    expect(isos.length).toBeGreaterThan(0);
+
+    for (const iso of isos) {
+      if (iso.status !== 'difficult') {
+        expect(iso.recommendedMode).not.toBe('KED(He)');
       }
     }
   });
@@ -230,54 +237,37 @@ describe('(c) KED ON / DRC OFF + M²⁺ only → not-analyzable', () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // (d) Mixed interference (polyatomic + M²⁺) at same mass:
-//     DRC ON  → mode-required   (DRC removes both)
-//     DRC OFF → not-analyzable  (M²⁺ residual even if polyatomic removed by KED)
-//     This proves residual-set judgement, not raw .some() short-circuit.
+//     KED 가 다원자를 걷어내도 M²⁺ 는 남는다. 그래서 caps 와 무관하게 DRC 가
+//     필요하고 판정은 mode-required 다. .some() 단축 평가가 아니라 잔여 간섭
+//     집합으로 판단한다는 뜻이다.
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('(d) Mixed polyatomic+M²⁺: residual-set judgement', () => {
+  const comp = { Ga: 1, Ba: 1 };
+
   // Ba²⁺ at m/z 69 (138Ba/2) AND polyatomic at m/z 69.
-  // With DRC ON: both removed → mode-required.
-  // With KED ON / DRC OFF: polyatomic removed by KED, M²⁺ REMAINS → not-analyzable.
-  // With both OFF: both remain → not-analyzable.
+  // 여기서도 rec 이 아니라 동위원소를 본다 — 혼합 질량은 추천 질량으로 남지 않는다.
+  const mixedIsotopes = (caps: InstrumentCapabilities) =>
+    recommend(comp, HNO3_MATRIX, caps)
+      .flatMap(r => r.isotopes)
+      .filter(i =>
+        i.interferences.some(f => f.type === 'doubly-charged') &&
+        i.interferences.some(f => f.type === 'polyatomic'));
 
-  it('DRC ON (KED ON): mixed mass → mode-required (DRC removes both)', () => {
-    const comp = { Ga: 1, Ba: 1 };
-    const recs = recommend(comp, HNO3_MATRIX, CAPS_DEFAULT);
-    // Find a rec whose interferences include both doubly-charged AND polyatomic
-    const mixed = recs.find(r =>
-      r.interferences.some(i => i.type === 'doubly-charged') &&
-      r.interferences.some(i => i.type === 'polyatomic'),
-    );
-    if (mixed) {
-      // With DRC ON, mixed set → mode-required (DRC handles both)
-      expect(mixed.status).toBe('mode-required');
-    }
-    // If no mixed mass found in this compound, the test is vacuously satisfied.
-    // The rule is still encoded and covered by case (c) variants.
-  });
+  const cases: [string, InstrumentCapabilities][] = [
+    ['DRC ON (KED ON)',  CAPS_DEFAULT],
+    ['KED ON / DRC OFF', CAPS_NO_DRC],
+    ['both OFF',         CAPS_NONE],
+  ];
 
-  it('KED ON / DRC OFF: mixed mass → not-analyzable (M²⁺ residual)', () => {
-    const comp = { Ga: 1, Ba: 1 };
-    const recs = recommend(comp, HNO3_MATRIX, CAPS_NO_DRC);
-    // Any mass with M²⁺ and DRC OFF must be not-analyzable (if not isobaric/difficult)
-    for (const rec of recs) {
-      const hasDoublyCharged = rec.interferences.some(i => i.type === 'doubly-charged');
-      if (hasDoublyCharged && rec.status !== 'difficult') {
-        expect(rec.status).toBe('not-analyzable');
-      }
-    }
-  });
+  it.each(cases)('%s: 혼합 질량은 mode-required 이고 DRC 를 지목한다', (_name, caps) => {
+    const mixed = mixedIsotopes(caps);
+    // 대상이 0건이면 아래 루프는 아무것도 검증하지 않는다.
+    expect(mixed.length).toBeGreaterThan(0);
 
-  it('both OFF: mixed mass → not-analyzable', () => {
-    const comp = { Ga: 1, Ba: 1 };
-    const recs = recommend(comp, HNO3_MATRIX, CAPS_NONE);
-    for (const rec of recs) {
-      const hasDoublyCharged = rec.interferences.some(i => i.type === 'doubly-charged');
-      if (hasDoublyCharged && rec.status !== 'difficult') {
-        expect(rec.status).toBe('not-analyzable');
-        expect(rec.recommendedMode).toBe('Standard');
-      }
+    for (const iso of mixed) {
+      expect(iso.status).toBe('mode-required');
+      expect(iso.recommendedMode).toMatch(/^DRC\(/);
     }
   });
 });
@@ -311,7 +301,7 @@ describe('(e) Caps demotion → alternative isotope promotion when cleaner optio
     // is at most as good as what was available under default caps.
     // (Under more restrictive caps, you can only get same or worse status.)
     const STATUS_RANK_MAP: Record<string, number> = {
-      clean: 0, avoidable: 1, 'mode-required': 2, difficult: 3, 'not-analyzable': 4,
+      clean: 0, avoidable: 1, 'mode-required': 2, difficult: 3,
     };
     const rankDefault = STATUS_RANK_MAP[moDefault!.status];
     const rankNone    = STATUS_RANK_MAP[moNone!.status];

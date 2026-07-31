@@ -3,6 +3,7 @@ import type { Recommendation, Interference, Severity } from '../types'
 import { explainRecommendation } from '../engine/recommend'
 import { StatusBadge } from './StatusBadge'
 import { MassSpine } from './MassSpine'
+import { FormulaText } from './FormulaText'
 
 interface Props {
   recommendation: Recommendation | null
@@ -134,7 +135,7 @@ export function DetailPanel({ recommendation, onClose }: Props) {
           <div className="flex flex-col gap-1.5">
             {activeIso.interferences.map((ifc, idx) => (
               <div key={idx} className="surface-subtle rounded-lg px-3 py-2 flex items-center gap-3 flex-wrap text-xs">
-                <span className="font-mono text-app-strong font-semibold">{ifc.composition}</span>
+                <FormulaText className="font-mono text-app-strong font-semibold">{ifc.composition}</FormulaText>
                 <InterferenceTypeLabel type={ifc.type} />
                 <SeverityPill severity={ifc.severity} />
                 <span className="text-app-muted ml-auto">전구체 {ifc.precursorElements.join('·')}</span>

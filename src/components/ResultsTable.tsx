@@ -12,6 +12,7 @@ import {
 import type { Recommendation } from '../types'
 import { StatusBadge } from './StatusBadge'
 import { MassSpine } from './MassSpine'
+import { FormulaText } from './FormulaText'
 import {
   sortingFnElementSymbol,
   sortingFnElementName,
@@ -123,7 +124,12 @@ export function ResultsTable({
           const shown = list.slice(0, 2)
           return (
             <span className="table-dim text-xs font-mono">
-              {shown.map((i) => i.composition).join(', ')}
+              {shown.map((i, n) => (
+                <span key={n}>
+                  {n > 0 && ', '}
+                  <FormulaText>{i.composition}</FormulaText>
+                </span>
+              ))}
               {list.length > 2 && (
                 <span className="table-faint"> +{list.length - 2}건</span>
               )}

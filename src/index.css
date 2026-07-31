@@ -758,6 +758,25 @@
 .ptab-lanthanide            { background: var(--ptab-lanthanide-bg);            color: var(--ptab-lanthanide-fg); }
 .ptab-actinide              { background: var(--ptab-actinide-bg);              color: var(--ptab-actinide-fg); }
 
+/* 화학식 표기 — 질량수·전하를 실제 <sup>/<sub> 로 그린다.
+   ───────────────────────────────────────────────────────────
+   유니코드 위첨자(¹)는 11px 표에서 글리프 높이가 4px로, 일반 숫자 8px의
+   절반이라 읽히지 않는다. 게다가 IBM Plex 에는 U+207A(⁺)·U+207B(⁻) 글리프가
+   없어 그 자리만 다른 폰트로 폴백되면서 기준선과 획 굵기가 어긋났다.
+   FormulaText 가 일반 숫자로 되돌려 그리고, 크기는 여기서 정한다.
+
+   line-height:0 + position:relative 는 위/아래첨자가 줄 높이를 밀어내지
+   않게 하는 표준 처리다 (vertical-align:super 는 행간을 벌린다). */
+.formula sup,
+.formula sub {
+  font-size: 0.75em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+.formula sup { top: -0.42em; }
+.formula sub { bottom: -0.16em; }
+
 /* ═══════════════════════════════════════════════════════════
    인쇄 / PDF 저장
    ───────────────────────────────────────────────────────────

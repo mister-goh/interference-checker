@@ -210,7 +210,9 @@ export default function App() {
         }
       }
     }
-    return { composition, weights, active }
+    // 화학식 구성 원소 = 시료의 주성분. 불순물(동족·광석·사용자 지정)은 애초에
+    // 미량을 찾으려고 넣은 것이므로 측정 대상으로 남고, 여기 포함되지 않는다.
+    return { composition, weights, active, matrixElements: Object.keys(base) }
   }, [parsePreview, congenerEnabled, oreEnabled, congenerOverrides, customCongeners])
 
   // Persist custom congeners.
@@ -226,7 +228,7 @@ export default function App() {
     // generation via compoundComposition regardless of matrix toggle state.
     // Matrix toggles only add *background* elements (Ar always on; H/N/O/C/Cl
     // user-controlled). This matches the engine's buildActiveElements() logic.
-    const results = recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights)
+    const results = recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights, congenerInfo.matrixElements)
     setRecommendations(results)
     setSelectedRec(null)
     // Record the search. Only reached on a valid parse, so the history never
@@ -239,7 +241,7 @@ export default function App() {
   // requires pressing 계산 (handleSearch), matching the original behavior.
   useEffect(() => {
     if (recommendations.length === 0) return
-    setRecommendations(recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights))
+    setRecommendations(recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights, congenerInfo.matrixElements))
   }, [caps, congenerEnabled, oreEnabled, congenerOverrides, customCongeners]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Recompute after a saved-analysis restore ──
@@ -251,7 +253,7 @@ export default function App() {
       setRecommendations([])
       return
     }
-    setRecommendations(recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights))
+    setRecommendations(recommend(congenerInfo.composition, matrix, caps, congenerInfo.weights, congenerInfo.matrixElements))
     setSelectedRec(null)
   }, [restoreNonce]) // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -84,7 +84,7 @@ const CAPS_H2_ONLY:  InstrumentCapabilities = { KED: true, DRC: { NH3: false, O2
 //     With default caps (DRC ON) As-75 stays mode-required (original test survives).
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('(a) DRC OFF: As-75 (HfCl4) → not-analyzable', () => {
+describe('(a) DRC OFF: As-75 (HfCl4) → mode-required + 미보유', () => {
   const comp = parseFormula('HfCl4');
 
   it('default caps: As-75 stays mode-required (regression)', () => {
@@ -96,19 +96,23 @@ describe('(a) DRC OFF: As-75 (HfCl4) → not-analyzable', () => {
     expect(as!.alternativeMasses).toEqual([]);
   });
 
-  it('DRC OFF: As-75 → not-analyzable (no DRC to remove ArCl+)', () => {
+  // 판정은 "무엇이 필요한가"만 말한다. DRC 를 끄더라도 ArCl+ 를 제거하려면
+  // 여전히 DRC 가 필요하므로 mode-required 다. 보유 여부는 modeAvailable 이 나른다.
+  it('DRC OFF: As-75 stays mode-required but is flagged unavailable', () => {
     const recs = recommend(comp, ALL_MATRIX, CAPS_NO_DRC);
     const as = recs.find(r => r.elementSymbol === 'As');
     expect(as).toBeDefined();
     expect(as!.recommendedMass).toBe(75);
-    expect(as!.status).toBe('not-analyzable');
+    expect(as!.status).toBe('mode-required');
+    expect(as!.modeAvailable).toBe(false);
     expect(as!.alternativeMasses).toEqual([]);
   });
 
-  it('DRC OFF: As-75 recommendedMode is Standard (no KED/DRC returned when not-analyzable)', () => {
+  it('DRC OFF: As-75 still names the gas the user must enable', () => {
     const recs = recommend(comp, ALL_MATRIX, CAPS_NO_DRC);
     const as = recs.find(r => r.elementSymbol === 'As');
-    expect(as!.recommendedMode).toBe('Standard');
+    // Standard 로 뭉개면 무엇을 켜야 하는지 알 수 없다 — 통합 전의 결함.
+    expect(as!.recommendedMode).toMatch(/^DRC\(/);
   });
 });
 
@@ -404,12 +408,25 @@ describe('baseline regression: default caps {KED:true,DRC:true}', () => {
     }
   });
 
-  it('disabled caps never produce a disabled mode in output', () => {
-    // With DRC OFF, no DRC mode should appear in output.
+  // 옛 불변식("꺼진 모드는 절대 출력하지 않는다")은 의도적으로 뒤집혔다.
+  // 그 규칙 때문에 DRC 를 끄면 Standard 로 뭉개져 무엇을 켜야 하는지 알 수 없었다.
+  // 새 불변식: 꺼진 모드를 이름으로 알리되, 쓸 수 있는 것처럼 내놓지는 않는다.
+  it('a disabled mode may be named, but never without the unavailable flag', () => {
     const comp = parseFormula('HfCl4');
     const recs = recommend(comp, ALL_MATRIX, CAPS_NO_DRC);
     for (const rec of recs) {
-      expect(rec.recommendedMode).not.toMatch(/^DRC/);
+      if (rec.recommendedMode.startsWith('DRC')) {
+        expect(rec.modeAvailable).toBe(false);
+      }
+    }
+  });
+
+  it('an available mode is never flagged unavailable', () => {
+    const comp = parseFormula('HfCl4');
+    const recs = recommend(comp, ALL_MATRIX, CAPS_DEFAULT);
+    // 모든 모드를 보유한 구성에서는 미보유가 하나도 없어야 한다.
+    for (const rec of recs) {
+      expect(rec.modeAvailable).toBe(true);
     }
   });
 
@@ -484,10 +501,11 @@ describe('per-gas DRC selection (preference + fallback)', () => {
     expect(as.recommendedMode).toBe('DRC(H2)');
   });
 
-  it('③ all DRC gases off: As-75 → not-analyzable, Standard', () => {
+  it('③ all DRC gases off: As-75 → mode-required, 필요한 가스를 이름으로 알린다', () => {
     const as = asOf(CAPS_NO_DRC);
-    expect(as.status).toBe('not-analyzable');
-    expect(as.recommendedMode).toBe('Standard');
+    expect(as.status).toBe('mode-required');
+    expect(as.modeAvailable).toBe(false);
+    expect(as.recommendedMode).toMatch(/^DRC\(/);
   });
 
   it('preference: all gases on → DRC(NH3) for the Ar-based interference (NH3 preferred over O2/H2)', () => {

@@ -13,7 +13,6 @@ export const STATUS_ORDER: readonly RecommendationStatus[] = [
   'avoidable',
   'mode-required',
   'difficult',
-  'not-analyzable',
 ]
 
 /** Keep only recommendations whose status is in the active set. */
@@ -46,7 +45,6 @@ export function countByStatus(
     avoidable: 0,
     'mode-required': 0,
     difficult: 0,
-    'not-analyzable': 0,
   }
   for (const r of recs) counts[r.status]++
   return counts

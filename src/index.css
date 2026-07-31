@@ -178,7 +178,6 @@
     --badge-avoidable-bg: #fef9c3;     --badge-avoidable-fg: #854d0e;
     --badge-mode-required-bg: #dbeafe; --badge-mode-required-fg: #1e40af;
     --badge-difficult-bg: #fee2e2;     --badge-difficult-fg: #991b1b;
-    --badge-not-analyzable-bg: #ede9fe; --badge-not-analyzable-fg: #5b21b6;
 
     /* Severity pills */
     --sev-high-bg: #fee2e2;   --sev-high-fg: #991b1b;   --sev-high-border: rgba(185, 28, 28, 0.30);
@@ -287,7 +286,6 @@
     --badge-avoidable-bg: #713f12;     --badge-avoidable-fg: #fde68a;
     --badge-mode-required-bg: #1e3a5f; --badge-mode-required-fg: #93c5fd;
     --badge-difficult-bg: #450a0a;     --badge-difficult-fg: #fca5a5;
-    --badge-not-analyzable-bg: #2a1b52; --badge-not-analyzable-fg: #c4b5fd;
 
     --sev-high-bg: rgba(127, 29, 29, 0.5);  --sev-high-fg: #fca5a5;   --sev-high-border: rgba(185, 28, 28, 0.4);
     --sev-medium-bg: rgba(120, 53, 15, 0.5); --sev-medium-fg: #fde68a; --sev-medium-border: rgba(180, 83, 9, 0.4);
@@ -638,7 +636,6 @@
   .badge-avoidable     { background: var(--badge-avoidable-bg);     color: var(--badge-avoidable-fg); }
   .badge-mode-required { background: var(--badge-mode-required-bg); color: var(--badge-mode-required-fg); }
   .badge-difficult     { background: var(--badge-difficult-bg);     color: var(--badge-difficult-fg); }
-  .badge-not-analyzable { background: var(--badge-not-analyzable-bg); color: var(--badge-not-analyzable-fg); }
 
   /* ── 심각도 필 — 순서형이므로 색을 가진다 ── */
   .sev-high   { background: var(--sev-high-bg);   color: var(--sev-high-fg);   border: 1px solid var(--sev-high-border);   border-radius: 2px; padding: 0 0.375rem; font-size: 0.6875rem; }

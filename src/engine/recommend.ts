@@ -51,7 +51,6 @@ const STATUS_RANK: Record<RecommendationStatus, number> = {
   avoidable:        1,
   'mode-required':  2,
   difficult:        3,
-  'not-analyzable': 4,
 };
 
 // Engine fallback when caps omitted: permissive (every mode available) so that
@@ -67,6 +66,23 @@ const DEFAULT_CAPS: InstrumentCapabilities = {
 const anyDRC = (caps: InstrumentCapabilities): boolean =>
   caps.DRC.NH3 || caps.DRC.O2 || caps.DRC.H2;
 
+/**
+ * 권장 모드를 현재 기기 구성으로 실제 쓸 수 있는가.
+ * 판정(어떤 모드가 필요한가)과 보유 여부를 분리하기 위한 축이다 — 모드를 켜면
+ * 해결되는 상황이 '분석 곤란'으로 묻히지 않도록 UI가 이 값을 「미보유」로 드러낸다.
+ * Standard 는 항상 사용 가능하다.
+ */
+function isModeAvailable(
+  mode: MeasurementMode,
+  caps: InstrumentCapabilities,
+): boolean {
+  if (mode === 'Standard') return true;
+  if (mode === 'KED(He)') return caps.KED;
+  if (mode === 'DRC(NH3)') return caps.DRC.NH3;
+  if (mode === 'DRC(O2)') return caps.DRC.O2;
+  return caps.DRC.H2; // DRC(H2)
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Main entry point
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,6 +93,11 @@ const anyDRC = (caps: InstrumentCapabilities): boolean =>
  * @param compoundComposition  Parsed element → atom-count map
  * @param matrix               Active matrix toggle state
  * @param caps                 Instrument capabilities (default: KED+DRC both ON)
+ * @param weights              Per-element fractional presence (trace impurities < 1)
+ * @param matrixElements       화학식 구성 원소 — 시료의 주성분이라 미량 정량 대상이
+ *                             아니다. WCl6 의 W 를 미량 W 로 잴 수는 없다. 어떤 모드로도
+ *                             해결되지 않으므로 분광 간섭과 무관하게 not-analyzable 로
+ *                             확정한다. 기본값 [] — 기존 2·3·4인자 호출은 그대로 동작한다.
  * @returns One Recommendation per ICP-MS-measurable element
  */
 export function recommend(
@@ -84,6 +105,7 @@ export function recommend(
   matrix: MatrixState,
   caps: InstrumentCapabilities = DEFAULT_CAPS,
   weights: ElementWeights = {},
+  matrixElements: readonly string[] = [],
 ): Recommendation[] {
   // Collect all measurable elements
   const measurableElements = ELEMENTS.filter(el => el.icpmsMeasurable);
@@ -149,7 +171,17 @@ export function recommend(
       ? []
       : candidates.slice(1).map(c => c.massNumber);
 
-    const recommendedMode = assignMode(best.status, best.interferences, caps);
+    // 매트릭스 원소는 분광 간섭 판정을 덮어쓴다. 질량을 바꿔도, 모드를 켜도
+    // 시료의 주성분을 미량으로 잴 수는 없다 — 모든 동위원소가 동일하게 불가다.
+    // 질량·존재비·간섭 목록은 그대로 둔다 (어떤 간섭이 있는지는 여전히 정보다).
+    const isMatrix = matrixElements.includes(element.symbol);
+
+    const status: RecommendationStatus = isMatrix ? 'difficult' : best.status;
+    const recommendedMode: MeasurementMode = isMatrix
+      ? 'Standard'
+      : assignMode(best.status, best.interferences, caps);
+    const difficultReason: Recommendation['difficultReason'] =
+      status === 'difficult' ? (isMatrix ? 'matrix' : 'isobaric') : undefined;
 
     // Per-isotope breakdown (mass ascending) for the detail popup.
     const isotopeDetails: IsotopeDetail[] = candidates
@@ -157,8 +189,10 @@ export function recommend(
         massNumber: c.massNumber,
         exactMass: c.exactMass,
         abundance: c.abundance,
-        status: c.status,
-        recommendedMode: assignMode(c.status, c.interferences, caps),
+        status: isMatrix ? ('difficult' as RecommendationStatus) : c.status,
+        recommendedMode: isMatrix
+          ? ('Standard' as MeasurementMode)
+          : assignMode(c.status, c.interferences, caps),
         interferences: c.interferences,
         isRecommended: c.massNumber === best.massNumber,
       }))
@@ -170,8 +204,10 @@ export function recommend(
       recommendedMass: best.massNumber,
       abundance: best.abundance,
       interferences: best.interferences,
-      status: best.status,
+      status,
+      difficultReason,
       recommendedMode,
+      modeAvailable: isModeAvailable(recommendedMode, caps),
       alternativeMasses,
       isotopes: isotopeDetails,
     });
@@ -230,37 +266,26 @@ function classifyStatus(
   // Only DRC can. Evaluate first because a mixed mass (polyatomic+M²⁺) must
   // consider all residual interferences together (test case d).
   if (hasDoublyCharged) {
-    if (hasHighPolyatomic) {
-      // Both high polyatomic AND M²⁺ present.
-      // DRC removes both → mode-required if DRC ON; not-analyzable if DRC OFF.
-      if (anyDRC(caps)) return 'mode-required';
-      return 'not-analyzable';
-    }
-    if (hasLowMidPolyatomic) {
-      // M²⁺ + low/mid polyatomic.
-      // KED removes the polyatomic part but NOT the M²⁺.
-      // DRC removes both. If DRC OFF, the M²⁺ remains — not-analyzable.
-      if (anyDRC(caps)) return 'mode-required';
-      return 'not-analyzable';
-    }
-    // M²⁺ only (no polyatomic component).
-    if (anyDRC(caps)) return 'mode-required';
-    return 'not-analyzable';
+    // KED cannot remove M²⁺ — only DRC can. DRC 가 꺼져 있어도 판정은 그대로
+    // mode-required 다: "DRC 가 필요하다"는 사실은 기기 구성과 무관하기 때문이다.
+    // 보유 여부는 modeAvailable 로 따로 알린다.
+    return 'mode-required';
   }
 
   // ── Polyatomic only ───────────────────────────────────────────────────────
   if (hasHighPolyatomic) {
     // High polyatomic requires DRC.
-    if (anyDRC(caps)) return 'mode-required';
-    return 'not-analyzable';
+    return 'mode-required';
   }
 
   // Low/medium polyatomic only — KED(He) removes these.
-  // (DRC state is irrelevant; KED path preserved from original assignMode :181-182)
+  // KED 가 꺼져 있고 DRC 가 있으면 DRC 로 대체 가능하므로 mode-required 로 넘긴다
+  // (이 대체 판단은 기존 로직 그대로 유지). 둘 다 없으면 원래 해법인 KED 를
+  // 가리킨 채 avoidable 로 두고, 미보유 사실은 modeAvailable 이 전달한다.
   if (hasLowMidPolyatomic) {
     if (caps.KED) return 'avoidable';
     if (anyDRC(caps)) return 'mode-required';
-    return 'not-analyzable';
+    return 'avoidable';
   }
 
   // No interference matched any known type — treat as clean (defensive).
@@ -313,7 +338,9 @@ function pickDRCGas(
   for (const gas of priority) {
     if (caps.DRC[gas]) return gas;
   }
-  return null;
+  // 활성 가스가 하나도 없어도 null 대신 '필요한' 가스를 돌려준다.
+  // 사용자가 무엇을 켜야 하는지 알아야 하기 때문 — UI가 「미보유」로 표시한다.
+  return preferred;
 }
 
 function assignMode(
@@ -330,8 +357,8 @@ function assignMode(
       return 'KED(He)';
 
     case 'mode-required': {
-      // mode-required ⟹ anyDRC(caps) is true (classifyStatus gate), so a gas is
-      // always found here. The null branch is defensive only.
+      // 가스가 전부 꺼져 있어도 pickDRCGas 는 '필요한' 가스를 돌려준다.
+      // null 분기는 방어용.
       const gas = pickDRCGas(interferences, caps);
       if (gas) return `DRC(${gas})`;
       return 'Standard';
@@ -339,11 +366,6 @@ function assignMode(
 
     case 'difficult':
       // No single-mode solution — report Standard with note in UI.
-      return 'Standard';
-
-    case 'not-analyzable':
-      // Required mode is disabled; Standard is the only thing we can report.
-      // UI should surface the "enable the mode" call-to-action.
       return 'Standard';
   }
 }
@@ -358,24 +380,31 @@ function assignMode(
  * massNumber). Pure function — no side effects.
  */
 export function explainRecommendation(rec: Recommendation): string {
+  // 매트릭스는 질량 선택의 문제가 아니므로 단일 동위원소 분기보다 먼저 처리한다.
+  // (Au·Bi 처럼 동위원소가 하나인 원소가 주성분인 화합물에서 어긋나지 않도록)
+  if (rec.difficultReason === 'matrix') {
+    return `${rec.elementSymbol}는 이 시료의 주성분(매트릭스)이라 미량 분석 대상이 아닙니다. 측정 모드를 바꾸거나 다른 질량을 골라도 매트릭스 원소 자체는 정량할 수 없습니다.`;
+  }
   const isos = rec.isotopes;
   if (isos.length <= 1) {
     return `단일 동위원소(m/z ${rec.recommendedMass})라 측정 질량 선택지가 없습니다.`;
   }
   const cleanCount = isos.filter(i => i.status === 'clean').length;
   const m = rec.recommendedMass;
+  // 모드가 필요한데 지금 꺼져 있으면, 무엇을 켜야 하는지가 가장 중요한 정보다.
+  const modeHint = rec.modeAvailable
+    ? ''
+    : ` 현재 기기 구성에는 ${rec.recommendedMode}가 없습니다 — 측정 모드 가용성에서 활성화해 보세요.`;
   switch (rec.status) {
     case 'clean':
       return cleanCount > 1
         ? `간섭 없는 질량이 ${cleanCount}개 있으며, 그중 존재비가 가장 높은 m/z ${m}을 선정했습니다.`
         : `유일하게 간섭이 없는 m/z ${m}을 선정했습니다.`;
     case 'avoidable':
-      return `간섭이 없는 질량이 없어, He KED로 회피 가능한 질량 중 존재비가 가장 높은 m/z ${m}을 선정했습니다.`;
+      return `간섭이 없는 질량이 없어, He KED로 회피 가능한 질량 중 존재비가 가장 높은 m/z ${m}을 선정했습니다.${modeHint}`;
     case 'mode-required':
-      return `모든 질량에 제거가 필요한 간섭이 있어, 판정 등급이 가장 양호하고 존재비가 높은 m/z ${m}을 선정했습니다 (${rec.recommendedMode} 필요).`;
+      return `모든 질량에 제거가 필요한 간섭이 있어, 판정 등급이 가장 양호하고 존재비가 높은 m/z ${m}을 선정했습니다 (${rec.recommendedMode} 필요).${modeHint}`;
     case 'difficult':
       return `모든 질량에 모드로 제거할 수 없는 동질량(isobaric) 간섭이 있어, 그중 존재비가 가장 높은 m/z ${m}을 선정했습니다.`;
-    case 'not-analyzable':
-      return `현재 모드 구성으로는 모든 질량의 간섭을 제거할 수 없어 분석이 어렵습니다 (m/z ${m} 기준). 측정 모드 가용성에서 KED/DRC를 활성화해 보세요.`;
   }
 }

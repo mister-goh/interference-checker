@@ -22,6 +22,7 @@ function makeRec(symbol: string, status: RecommendationStatus): Recommendation {
     interferences: [],
     status,
     recommendedMode: 'Standard',
+    modeAvailable: true,
     alternativeMasses: [],
     isotopes: [],
   }
@@ -33,17 +34,15 @@ const SAMPLE: Recommendation[] = [
   makeRec('C', 'avoidable'),
   makeRec('D', 'mode-required'),
   makeRec('E', 'difficult'),
-  makeRec('F', 'not-analyzable'),
 ]
 
 describe('STATUS_ORDER', () => {
-  it('lists all five statuses best → worst with no duplicates', () => {
+  it('lists all four statuses best → worst with no duplicates', () => {
     expect(STATUS_ORDER).toEqual([
       'clean',
       'avoidable',
       'mode-required',
       'difficult',
-      'not-analyzable',
     ])
     expect(new Set(STATUS_ORDER).size).toBe(STATUS_ORDER.length)
   })
@@ -57,7 +56,6 @@ describe('countByStatus', () => {
       avoidable: 1,
       'mode-required': 1,
       difficult: 1,
-      'not-analyzable': 1,
     })
   })
 
@@ -67,7 +65,6 @@ describe('countByStatus', () => {
       avoidable: 0,
       'mode-required': 0,
       difficult: 0,
-      'not-analyzable': 0,
     })
   })
 
@@ -115,8 +112,8 @@ describe('filterByElements', () => {
   })
 
   it('keeps only recommendations whose element is in the set', () => {
-    const out = filterByElements(SAMPLE, new Set(['A', 'D', 'F']))
-    expect(out.map((r) => r.elementSymbol)).toEqual(['A', 'D', 'F'])
+    const out = filterByElements(SAMPLE, new Set(['A', 'D', 'E']))
+    expect(out.map((r) => r.elementSymbol)).toEqual(['A', 'D', 'E'])
   })
 
   it('returns [] when no element matches', () => {
@@ -124,8 +121,8 @@ describe('filterByElements', () => {
   })
 
   it('preserves input order', () => {
-    const out = filterByElements(SAMPLE, new Set(['F', 'A']))
-    expect(out.map((r) => r.elementSymbol)).toEqual(['A', 'F'])
+    const out = filterByElements(SAMPLE, new Set(['E', 'A']))
+    expect(out.map((r) => r.elementSymbol)).toEqual(['A', 'E'])
   })
 
   it('does not mutate the input array', () => {

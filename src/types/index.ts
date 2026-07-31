@@ -38,7 +38,16 @@ export interface Interference {
   precursorAbundanceProduct: number; // % — used to compute severity
 }
 
-export type RecommendationStatus = 'clean' | 'avoidable' | 'mode-required' | 'difficult' | 'not-analyzable';
+/**
+ * 판정 축은 "측정 모드로 해결되는가" 하나다.
+ *   clean         — 간섭 없음
+ *   avoidable     — KED(He)로 회피 가능
+ *   mode-required — DRC 반응가스가 필요
+ *   difficult     — 어떤 모드로도 해결 안 됨 (동질량 간섭 또는 시료 주성분)
+ * 필요한 모드를 현재 기기가 보유했는지는 판정이 아니라 Recommendation.modeAvailable
+ * 로 표현한다 — 모드를 켜면 해결되는 상황을 '분석 불가'로 덮어버리지 않기 위해서다.
+ */
+export type RecommendationStatus = 'clean' | 'avoidable' | 'mode-required' | 'difficult';
 export type MeasurementMode = 'Standard' | 'KED(He)' | 'DRC(NH3)' | 'DRC(O2)' | 'DRC(H2)';
 
 /**
@@ -75,7 +84,21 @@ export interface Recommendation {
   abundance: number; // % of recommended isotope
   interferences: Interference[];
   status: RecommendationStatus;
+  /**
+   * status === 'difficult' 인 이유. 대처가 같아(둘 다 모드로 해결 불가) 판정은
+   * 하나지만, 표와 설명문에서 이유를 밝히려면 구분이 필요하다.
+   *   'isobaric' — 동질량 간섭. 어떤 모드도 제거하지 못한다.
+   *   'matrix'   — 시료의 주성분이라 미량 정량 대상이 아니다.
+   * status 가 'difficult' 가 아니면 undefined.
+   */
+  difficultReason?: 'isobaric' | 'matrix';
   recommendedMode: MeasurementMode;
+  /**
+   * recommendedMode 를 현재 기기 구성으로 쓸 수 있는가.
+   * false 면 그 모드를 켜야 한다는 뜻 — UI가 「미보유」로 드러낸다.
+   * Standard 는 항상 true.
+   */
+  modeAvailable: boolean;
   alternativeMasses: number[];
   isotopes: IsotopeDetail[]; // all isotopes of the element, mass ascending
 }

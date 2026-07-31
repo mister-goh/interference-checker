@@ -160,13 +160,14 @@ export function DetailPanel({ recommendation, onClose }: Props) {
         </div>
       )}
 
-      {activeIso && activeIso.status === 'not-analyzable' && (
+      {/* 판정이 아니라 '보유 여부' 축의 안내다. 간섭 자체는 모드로 제거되지만
+          그 모드가 지금 기기 구성에 없다는 뜻 — 켜면 해결된다. */}
+      {!recommendation.modeAvailable && (
         <div className="surface-subtle rounded-xl px-4 py-3 flex items-start gap-2.5 text-xs">
-          <span className="text-violet-themed" aria-hidden="true">⊘</span>
+          <span className="text-warn" aria-hidden="true">⊘</span>
           <p className="text-app-muted leading-relaxed">
-            선택된 모드 조합으로는 제거할 수 없는 간섭입니다.
-            측정 모드 가용성에서 KED 또는 DRC를 활성화하면 분석이 가능해질 수 있습니다.
-            (수학적 보정 등 별도 기법은 본 도구 범위 밖)
+            이 간섭을 제거하려면 {recommendation.recommendedMode}가 필요한데,
+            현재 기기 구성에는 없습니다. 측정 모드 가용성에서 활성화하면 분석이 가능해집니다.
           </p>
         </div>
       )}

@@ -71,6 +71,7 @@ function makeRec(
     interferences: [],
     status,
     recommendedMode: 'Standard',
+    modeAvailable: true,
     alternativeMasses: [],
     isotopes: [],
   };
@@ -237,7 +238,7 @@ describe('buildSheet — export row order and content', () => {
   it('판정 column (D2) contains Korean label, not raw English status', () => {
     // Verifies STATUS_LABELS mapping is applied — raw enum must never appear in export.
     const statuses: Recommendation['status'][] = [
-      'clean', 'avoidable', 'mode-required', 'difficult', 'not-analyzable',
+      'clean', 'avoidable', 'mode-required', 'difficult',
     ];
     for (const status of statuses) {
       const ws = buildSheet([makeRec('As', 75, 100.0, status)]);
@@ -305,6 +306,7 @@ describe('buildSheet — export row order and content', () => {
       ],
       status: 'mode-required',
       recommendedMode: 'DRC(NH3)',
+      modeAvailable: true,
       alternativeMasses: [],
       isotopes: [],
     };

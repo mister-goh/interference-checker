@@ -109,6 +109,11 @@ export function ResultsTable({
         cell: (info) => (
           <span className="table-dim text-xs font-mono">
             {info.getValue()}
+            {/* 필요한 모드를 지금 기기가 갖고 있지 않다는 사실. 이 표시가 없으면
+                "모드만 켜면 된다"는 조치 가능 신호가 표에서 사라진다. */}
+            {!info.row.original.modeAvailable && (
+              <span className="table-faint"> 미보유</span>
+            )}
           </span>
         ),
         enableSorting: false,
@@ -118,6 +123,11 @@ export function ResultsTable({
         header: '주요 간섭종',
         cell: (info) => {
           const list = info.getValue()
+          // 매트릭스 원소는 「분석 불가」를 기기 설정 문제와 공유하므로, 표에서
+          // 이유를 구분할 수 있는 자리가 여기뿐이다. 간섭 목록보다 이 사실이 먼저다.
+          if (info.row.original.difficultReason === 'matrix') {
+            return <span className="table-faint text-xs">매트릭스 주성분</span>
+          }
           if (list.length === 0) {
             return <span className="table-faint text-xs">없음</span>
           }
